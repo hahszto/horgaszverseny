@@ -1379,7 +1379,8 @@ body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-are
   content: "";
 }
 
-.rules__list > li.is-key { font-weight: 700; }
+/* the rules the lake marked as emphatic */
+.rules__body .is-key { font-weight: 700; }
 
 .rules__sub {
   display: flex;
@@ -1402,27 +1403,18 @@ body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-are
   content: "";
 }
 
-/* the two numbers worth calling from the bank */
-.rules__contact {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* the two numbers, tappable where the text mentions them; the padding gives
+   a cold finger something to hit without breaking the sentence */
+.rules__tel {
+  display: inline-block;
+  padding: 5px 2px;
+  margin-block: -5px;
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 
-.rules__phone {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-height: var(--tap);
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  color: var(--ink);
-  font-weight: 400;
-  text-decoration: none;
-}
-
-.rules__who { color: var(--muted); font-size: var(--fs-label); }
-.rules__num { color: var(--accent); font-weight: 700; white-space: nowrap; }
-.rules__phone:active { background: var(--surface-2); }
+.rules__tel:active { color: var(--accent-strong); }
