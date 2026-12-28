@@ -1,0 +1,145 @@
+/* Horgászverseny – "Nádas" stílus.
+   Design tokenek és alap-stílusok. A komponensek a styles.css-ben vannak.
+   Világos paletta alapból; sötét a rendszerbeállítás vagy [data-theme] szerint. */
+
+:root {
+  /* felületek */
+  --bg: #eff3f0;
+  --surface: #ffffff;
+  --surface-2: #e4efe7;
+  --line: #dce5df;
+  --line-soft: #e8eeea;
+
+  /* szöveg */
+  --ink: #152521;
+  --muted: #5d7268;
+  --faint: #93a79d;
+  --on-accent: #ffffff;
+
+  /* kiemelés */
+  --accent: #2f6b4f;
+  --accent-strong: #1f4a36;
+  --accent-bar: #86b79a;
+
+  /* jelzések (nem a kiemelés színe) */
+  --ok: #2f6b4f;
+  --warn: #8a5a0b;
+  --danger: #a32318;
+  --danger-soft: #fbe9e7;
+
+  /* forma */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(21, 37, 33, 0.06);
+  --shadow-sheet: 0 -8px 32px rgba(21, 37, 33, 0.18);
+
+  /* típus */
+  --font: 'Work Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-display: 28px;
+  --fs-total: 36px;
+  --fs-title: 20px;
+  --fs-body: 16px;
+  --fs-meta: 13px;
+  --fs-label: 14px;
+
+  /* méretek */
+  --tap: 48px;
+  --tap-lg: 56px;
+  --gap: 10px;
+  --pad: 22px;
+  --tabbar-h: 64px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101a16;
+    --surface: #17241f;
+    --surface-2: #1e3328;
+    --line: #26352e;
+    --line-soft: #202d27;
+    --ink: #e8f0ea;
+    --muted: #94a89d;
+    --faint: #6d8077;
+    --on-accent: #0c1512;
+    --accent: #5fb386;
+    --accent-strong: #7cc79c;
+    --accent-bar: #3d7a5c;
+    --ok: #6fbf8e;
+    --warn: #d9a33a;
+    --danger: #f08a7e;
+    --danger-soft: #2d1a18;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #101a16;
+  --surface: #17241f;
+  --surface-2: #1e3328;
+  --line: #26352e;
+  --line-soft: #202d27;
+  --ink: #e8f0ea;
+  --muted: #94a89d;
+  --faint: #6d8077;
+  --on-accent: #0c1512;
+  --accent: #5fb386;
+  --accent-strong: #7cc79c;
+  --accent-bar: #3d7a5c;
+  --ok: #6fbf8e;
+  --warn: #d9a33a;
+  --danger: #f08a7e;
+  --danger-soft: #2d1a18;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  font-variant-numeric: inherit;
+}
+
+/* 16px alatt az iOS ráközelít a mezőre */
+input, select, textarea { font-size: max(16px, 1rem); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
