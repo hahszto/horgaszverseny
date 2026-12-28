@@ -27,11 +27,13 @@ function requiredName(name) {
   return t;
 }
 
-function validWeight(weightKg) {
-  const w = Math.round(Number(weightKg) * 1000) / 1000;
-  // the numeric(6,3) column holds at most 999.999
-  if (!(w > 0 && w < 1000)) throw new Error('A súly 0 és 1000 kg között legyen.');
-  return w;
+// Takes grams (what the UI works in) and returns kilograms (what the column
+// stores). numeric(6,3) holds at most 999.999 kg, i.e. 999 999 g, and three
+// decimals are exactly one gram, so nothing is lost either way.
+function validWeight(grams) {
+  const g = Math.round(Number(grams));
+  if (!(g > 0 && g < 1000000)) throw new Error('A súly 1 és 999 999 gramm között legyen.');
+  return g / 1000;
 }
 
 const toCompetition = (c) => ({
@@ -58,7 +60,8 @@ const toEntrant = (e) => ({
 const toCatch = (c) => ({
   id: c.id,
   entrant_id: c.entrant_id,
-  weight_kg: Number(c.weight_kg),
+  // grams, as a whole number, so sums never drift
+  weight_g: Math.round(Number(c.weight_kg) * 1000),
   species: c.species ?? null,
   recorded_at: c.recorded_at,
 });
@@ -298,11 +301,11 @@ function supabaseBackend() {
 
     listCatches,
 
-    async addCatch(competitionId, entrantId, weightKg, speciesName) {
+    async addCatch(competitionId, entrantId, grams, speciesName) {
       const row = await insert('catch', {
         competition_id: competitionId,
         entrant_id: entrantId,
-        weight_kg: validWeight(weightKg),
+        weight_kg: validWeight(grams),
         species: String(speciesName ?? '').trim() || null,
       });
       await species.adjust(row.species, 1);
@@ -517,8 +520,8 @@ function demoBackend() {
       return catchesOf(read(), competitionId);
     },
 
-    async addCatch(competitionId, entrantId, weightKg, speciesName) {
-      const weight = validWeight(weightKg);
+    async addCatch(competitionId, entrantId, grams, speciesName) {
+      const weight = validWeight(grams);
       const data = read();
       if (!data.entrant.some((e) => e.id === entrantId && e.competition_id === competitionId)) {
         throw new Error('A nevező nem található.');

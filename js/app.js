@@ -34,13 +34,15 @@ const state = {
 
 /* ---------- helpers ---------- */
 
-const fmtKg = (n) =>
-  Number(n || 0).toLocaleString('hu-HU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// weights are whole grams everywhere in the app, printed as "1 250"
+const fmtG = (n) => Math.round(Number(n) || 0).toLocaleString('hu-HU');
 
-function parseKg(text) {
-  const cleaned = String(text || '').trim().replace(',', '.').replace(/\s/g, '');
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : NaN;
+// accepts "1250", "1 250" and "1.250"; a comma is read as a separator too, so
+// a half-typed "1,250" still means 1250 g rather than one and a quarter
+function parseGrams(text) {
+  const cleaned = String(text || '').trim().replace(/[\s.,]/g, '');
+  if (!/^\d+$/.test(cleaned)) return NaN;
+  return Number(cleaned);
 }
 
 function formatDate(d) {
@@ -81,7 +83,7 @@ function standings() {
   for (const c of state.catches) {
     const s = rows.get(c.entrant_id);
     if (!s) continue;
-    const w = Number(c.weight_kg) || 0;
+    const w = Number(c.weight_g) || 0;
     s.count += 1;
     s.total += w;
     if (w > s.biggest) s.biggest = w;
@@ -102,7 +104,7 @@ function standings() {
   return list;
 }
 
-const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_kg) || 0), 0);
+const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0);
 
 /* ---------- feedback ---------- */
 
@@ -169,7 +171,7 @@ function renderPublic() {
     $('pub-date').textContent = formatDate(c.held_on) + (c.closed ? ' · lezárva' : '');
     $('pub-count').textContent = `${state.entrants.length} nevező`;
   }
-  $('pub-total').innerHTML = `${fmtKg(totalWeight())} <span class="unit">kg</span>`;
+  $('pub-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
   $('pub-fish').textContent = `${state.catches.length} db`;
   renderStandings($('pub-rank'), $('pub-rank-empty'));
   renderPegs($('pub-pegs'), $('pub-pegs-empty'));
@@ -190,7 +192,7 @@ function renderStandings(ol, emptyEl) {
     li.querySelector('.rank-row__name').textContent = s.entrant.name;
     li.querySelector('.rank-row__peg').textContent = s.entrant.peg ? `${s.entrant.peg}. hely` : '';
     li.querySelector('.rank-row__count').textContent = `${s.count} hal`;
-    li.querySelector('.rank-row__weight').textContent = `${fmtKg(s.total)} kg`;
+    li.querySelector('.rank-row__weight').textContent = `${fmtG(s.total)} g`;
     ol.appendChild(li);
   }
 }
@@ -558,9 +560,9 @@ function renderAnglers() {
     li.querySelector('.peg-badge').textContent = s.entrant.peg ?? '–';
     li.querySelector('.angler-card__name').textContent = s.entrant.name;
     li.querySelector('.angler-card__meta').textContent = s.count
-      ? `${s.count} hal · legnagyobb ${fmtKg(s.biggest)} kg`
+      ? `${s.count} hal · legnagyobb ${fmtG(s.biggest)} g`
       : 'még nincs fogás';
-    li.querySelector('.angler-card__weight').textContent = `${fmtKg(s.total)} kg`;
+    li.querySelector('.angler-card__weight').textContent = `${fmtG(s.total)} g`;
     li.querySelector('.bar__fill').style.width = leader > 0 ? `${Math.round((s.total / leader) * 100)}%` : '0%';
     ul.appendChild(li);
   }
@@ -639,7 +641,7 @@ function renderCatchList() {
     const li = fromTemplate('tpl-catch-row');
     li.dataset.id = c.id;
     if (c._pending) li.classList.add('is-pending');
-    li.querySelector('.catch-row__weight').textContent = `${fmtKg(c.weight_kg)} kg`;
+    li.querySelector('.catch-row__weight').textContent = `${fmtG(c.weight_g)} g`;
     li.querySelector('.catch-row__species').textContent = c.species || '—';
     const time = li.querySelector('.catch-row__time');
     time.textContent = formatTime(c.recorded_at);
@@ -652,7 +654,7 @@ async function saveCatch() {
   const entrantId = state.sheetEntrantId;
   const n = state.entrants.find((x) => x.id === entrantId);
   if (!n) return;
-  const weight = parseKg($('catch-weight').value);
+  const weight = parseGrams($('catch-weight').value);
   if (!Number.isFinite(weight) || weight <= 0) {
     $('catch-weight').focus();
     toast('Írd be a súlyt kilogrammban, pl. 2,45');
@@ -662,7 +664,7 @@ async function saveCatch() {
 
   const tempId = `tmp-${Math.random().toString(36).slice(2)}`;
   const pending = {
-    id: tempId, entrant_id: entrantId, weight_kg: weight, species,
+    id: tempId, entrant_id: entrantId, weight_g: weight, species,
     recorded_at: new Date().toISOString(), _pending: true,
   };
   state.catches.push(pending);
@@ -677,7 +679,7 @@ async function saveCatch() {
     if (species) state.speciesCount.set(species, (state.speciesCount.get(species) || 0) + 1);
     renderAnglers();
     renderResults();
-    toast(`Rögzítve: ${n.name} – ${fmtKg(weight)} kg${species ? ' ' + species : ''}`, () => removeCatch(row.id, true));
+    toast(`Rögzítve: ${n.name} – ${fmtG(weight)} g${species ? ' ' + species : ''}`, () => removeCatch(row.id, true));
     clearError();
   } catch (e) {
     state.catches = state.catches.filter((c) => c.id !== tempId);
@@ -686,7 +688,7 @@ async function saveCatch() {
     showError(e, () => {
       state.sheetEntrantId = entrantId;
       state.selectedSpecies = species;
-      $('catch-weight').value = String(weight).replace('.', ',');
+      $('catch-weight').value = String(weight);
       return saveCatch();
     });
   }
@@ -703,7 +705,7 @@ async function removeCatch(id, silent) {
   try {
     await db.removeCatch(id);
     if (row.species) state.speciesCount.set(row.species, Math.max(0, (state.speciesCount.get(row.species) || 1) - 1));
-    if (!silent) toast(`${fmtKg(row.weight_kg)} kg törölve`);
+    if (!silent) toast(`${fmtG(row.weight_g)} g törölve`);
     clearError();
   } catch (e) {
     state.catches.splice(i, 0, row);
@@ -724,12 +726,12 @@ function renderResults() {
     column.hidden = !s;
     if (s) {
       column.querySelector('.podium__name').textContent = s.entrant.name;
-      column.querySelector('.podium__weight').textContent = `${fmtKg(s.total)} kg`;
+      column.querySelector('.podium__weight').textContent = `${fmtG(s.total)} g`;
     }
   }
   $('podium').hidden = list.length === 0;
   renderStandings($('adm-rank'), $('adm-rank-empty'));
-  $('adm-total').innerHTML = `${fmtKg(totalWeight())} <span class="unit">kg</span>`;
+  $('adm-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
   $('adm-fish').textContent = `${state.catches.length} db`;
 }
 

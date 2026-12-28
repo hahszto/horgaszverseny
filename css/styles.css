@@ -1120,7 +1120,8 @@ svg { flex: none; }
 
 .catch-row {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto var(--tap);
+  /* wide enough for a five-digit gram value, e.g. "12 500 g" */
+  grid-template-columns: 94px minmax(0, 1fr) auto var(--tap);
   align-items: center;
   column-gap: 10px;
   min-height: 60px;
