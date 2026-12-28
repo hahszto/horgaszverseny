@@ -80,6 +80,10 @@ function fromTemplate(id) { return $(id).content.firstElementChild.cloneNode(tru
 
 /* ---------- standings calculation ---------- */
 
+// Once the competition is closed nothing is still to come, so the empty states
+// stop saying "yet".
+const isOver = () => !!state.competition?.closed;
+
 function standings() {
   const rows = new Map(
     state.entrants.map((n) => [n.id, { entrant: n, count: 0, total: 0, biggest: 0 }])
@@ -270,6 +274,7 @@ function renderStandings(ol, emptyEl) {
   clearEl(ol);
   const list = standings();
   const hasCatches = state.catches.length > 0;
+  emptyEl.textContent = isOver() ? 'Nem volt fogás.' : 'Még nincs fogás.';
   emptyEl.hidden = hasCatches;
   ol.hidden = !hasCatches;
   if (!hasCatches) return;
@@ -664,7 +669,9 @@ function renderAnglers() {
     li.querySelector('.angler-card__max b').textContent = s.biggest ? `${fmtG(s.biggest)} g` : '';
     li.querySelector('.angler-card__count').hidden = !s.count;
     li.querySelector('.angler-card__max').hidden = !s.biggest;
-    li.querySelector('.angler-card__none').hidden = s.count > 0;
+    const none = li.querySelector('.angler-card__none');
+    none.textContent = isOver() ? 'nem fogott' : 'még nincs fogás';
+    none.hidden = s.count > 0;
     li.querySelector('.angler-card__weight').textContent = `${fmtG(s.total)} g`;
     li.querySelector('.bar__fill').style.width = leader > 0 ? `${Math.round((s.total / leader) * 100)}%` : '0%';
     ul.appendChild(li);
@@ -835,6 +842,7 @@ function renderCatchList() {
   const own = state.catches
     .filter((c) => c.entrant_id === state.sheetEntrantId)
     .sort((a, b) => b.weight_g - a.weight_g || new Date(b.recorded_at) - new Date(a.recorded_at));
+  $('catch-empty').textContent = isOver() ? 'Nem fogott halat.' : 'Még nincs fogása.';
   $('catch-empty').hidden = own.length > 0;
   ul.hidden = own.length === 0;
   for (const c of own) {
