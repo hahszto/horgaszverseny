@@ -16,7 +16,7 @@ Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://hahszto.github.io/ho
 2. **Sorsolás** – állítsd be a helyek számát, indítsd el a sorsolást, és a „Következő” gombbal fedd fel egyenként a helyeket.
 3. **Fogások** – koppints a horgászra: megnyílik a lapja az eddigi fogásaival, a legnagyobbal a tetején. „Új fogás”, súly grammban (pl. `1250`), halak száma (ha egyszerre többet mértek), halfaj, „Mentés”. A lap nyitva marad, így egymás után több fogás is rögzíthető.
    Egy fogás több halat is jelenthet: a súly az egész mérésé, a darabszám pedig azt mondja meg, hány hal volt benne. A halfajt nem kötelező megadni.
-   Az „Összfogás” melletti **Halak** a darabszámok összege, a **Legnagyobb** pedig a legnehezebb *mérés* – nem feltétlenül egyetlen hal, ha többet mértek egyszerre.
+   Az „Összfogás” melletti **Halak** a darabszámok összege, a **Legnagyobb** pedig a legnehezebb olyan fogás, amelyben **egy hal** volt. A több halas mérések kimaradnak belőle, mert azokból nem derül ki, egy hal mennyit nyomott – a nagy halakat úgyis külön szokás mérni.
 4. **Eredmény** – dobogó, teljes sorrend és összfogás. A végén „Verseny lezárása”.
    Ha mégis maradt egy fogás, a lezárt versenyen a „Lezárás visszavonása” gombbal újra kinyitható, és utána ugyanúgy lehet rögzíteni.
 

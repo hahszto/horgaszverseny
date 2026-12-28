@@ -88,9 +88,12 @@ function standings() {
     const s = rows.get(c.entrant_id);
     if (!s) continue;
     const w = Number(c.weight_g) || 0;
-    s.count += Math.max(1, Number(c.pieces) || 1);
+    const pieces = Math.max(1, Number(c.pieces) || 1);
+    s.count += pieces;
     s.total += w;
-    if (w > s.biggest) s.biggest = w;
+    // only a weighing of a single fish says what one fish weighed; the big ones
+    // go on the scale alone anyway
+    if (pieces === 1 && w > s.biggest) s.biggest = w;
   }
   const list = [...rows.values()].sort(
     (a, b) =>
@@ -114,8 +117,13 @@ const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_g)
 const fishCount = () =>
   state.catches.reduce((a, c) => a + Math.max(1, Number(c.pieces) || 1), 0);
 
-// the heaviest single weighing of the whole competition
-const biggestCatch = () => state.catches.reduce((m, c) => Math.max(m, Number(c.weight_g) || 0), 0);
+// the biggest single fish of the whole competition: only weighings that held
+// one fish can tell us what a single fish weighed
+const biggestCatch = () =>
+  state.catches.reduce(
+    (m, c) => (Math.max(1, Number(c.pieces) || 1) === 1 ? Math.max(m, Number(c.weight_g) || 0) : m),
+    0,
+  );
 const biggestHtml = () => {
   const g = biggestCatch();
   return g ? `${fmtG(g)} <span class="unit">g</span>` : '–';
