@@ -109,6 +109,13 @@ function standings() {
 
 const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0);
 
+// the heaviest single fish of the whole competition
+const biggestCatch = () => state.catches.reduce((m, c) => Math.max(m, Number(c.weight_g) || 0), 0);
+const biggestHtml = () => {
+  const g = biggestCatch();
+  return g ? `${fmtG(g)} <span class="unit">g</span>` : '–';
+};
+
 /* ---------- export ---------- */
 
 // Every competition in one file: each with its entrant list, the drawn pegs
@@ -235,6 +242,7 @@ function renderPublic() {
   }
   $('pub-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
   $('pub-fish').textContent = `${state.catches.length} db`;
+  $('pub-biggest').innerHTML = biggestHtml();
   renderStandings($('pub-rank'), $('pub-rank-empty'));
   renderPegs($('pub-pegs'), $('pub-pegs-empty'));
   $('pub-updated').textContent = `Frissítve: ${formatTime()}`;
@@ -962,6 +970,7 @@ function renderResults() {
   renderStandings($('adm-rank'), $('adm-rank-empty'));
   $('adm-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
   $('adm-fish').textContent = `${state.catches.length} db`;
+  $('adm-biggest').innerHTML = biggestHtml();
 }
 
 /* ---------- events ---------- */

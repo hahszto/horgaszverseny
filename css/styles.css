@@ -370,41 +370,57 @@ svg { flex: none; }
   overflow-wrap: anywhere;
 }
 
-/* total catch card */
+/* total catch card: the sum on top, the catch count and the biggest fish on a
+   quiet line under it — the same shape as a standings row */
 .total-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--gap) var(--pad);
-  padding: 18px var(--pad);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px var(--pad);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 
-.total-card__main,
-.total-card__side { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.total-card__side { align-items: flex-end; margin-left: auto; }
+.total-card__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 .total-card__value {
   color: var(--gold-ink);
-  font-size: var(--fs-total);
+  font-size: clamp(30px, 9vw, var(--fs-total));
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.05;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.total-card__count {
-  font-size: var(--fs-title);
-  font-weight: 600;
-  line-height: 1.3;
+.total-card__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  width: 100%;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.total-card__stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
 }
+.total-card__stat .label { font-size: var(--fs-meta); }
+.total-card__stat b {
+  font-weight: 700;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.total-card__stat .unit { font-size: 0.75em; }
+.total-card__stat .stat-ico { width: 14px; height: 14px; }
 
 /* closing summary at the bottom of the results: set apart with the accent colour */
 .total-card--closing { border-color: var(--gold-deep); background: var(--surface-2); }
+.total-card--closing .total-card__stats { border-top-color: var(--gold-deep); }
 
 /* tabs */
 .tabs {
@@ -897,7 +913,9 @@ svg { flex: none; }
 }
 .rank-row__stat[hidden] { display: none; }
 .rank-row__stat b { font-weight: 600; }
-.rank-row__ico {
+/* shared with the summary card: a fish for the catch count, an arrow for the
+   biggest fish */
+.stat-ico {
   width: 13px;
   height: 13px;
   flex: none;
@@ -908,7 +926,7 @@ svg { flex: none; }
   stroke-linejoin: round;
   opacity: 0.9;
 }
-.rank-row__ico--fish { fill: currentColor; stroke: none; }
+.stat-ico--fish { fill: currentColor; stroke: none; }
 
 /* first place (the list is always in order) */
 .rank-row:first-child .rank-row__pos,
