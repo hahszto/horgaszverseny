@@ -16,6 +16,7 @@ Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://tillaczel.github.io/
 2. **Sorsolás** – állítsd be a helyek számát, indítsd el a sorsolást, és a „Következő” gombbal fedd fel egyenként a helyeket.
 3. **Fogások** – koppints a horgászra, írd be a súlyt kg-ban, válassz halfajt, majd „Mentés”.
 4. **Eredmény** – dobogó, teljes sorrend és összfogás. A végén „Verseny lezárása”.
+   Ha mégis maradt egy fogás, a lezárt versenyen a „Lezárás visszavonása” gombbal újra kinyitható, és utána ugyanúgy lehet rögzíteni.
 
 ### Nyilvános oldal
 
@@ -92,4 +93,4 @@ A `supabase.sql` újrafuttatása visszaállítja a megengedő szabályokat, ezé
 | `js/app.js` | Az alkalmazás logikája |
 | `supabase.sql` | Adatbázis-séma és jogosultságok |
 | `migrate-to-english.sql` | Egyszeri migráció a régi, magyar nevű sémáról |
-| `manifest.webmanifest`, `icons/` | Kezdőképernyőre telepítés adatai és ikonok |
+| `manifest.webmanifest`, `icons/` | Kezdőképernyőre telepítés adatai, a tó logójából készült ikonok és az appban használt `logo.png` |

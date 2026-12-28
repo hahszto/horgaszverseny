@@ -242,6 +242,10 @@ function supabaseBackend() {
       await updateCompetition(id, { closed: true });
     },
 
+    async reopenCompetition(id) {
+      await updateCompetition(id, { closed: false });
+    },
+
     listAnglers,
 
     async createAngler(name) {
@@ -436,6 +440,10 @@ function demoBackend() {
 
     async closeCompetition(id) {
       updateCompetition(id, { closed: true });
+    },
+
+    async reopenCompetition(id) {
+      updateCompetition(id, { closed: false });
     },
 
     async listAnglers() {

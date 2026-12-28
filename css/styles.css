@@ -1,4 +1,4 @@
-/* Horgászverseny – "Nádas" component styles.
+/* Horgászverseny – "Hahsz tó" component styles, built around the lake's logo.
    Designed for phones (390×844); colours and shapes come from tokens.css.
 
    CONTENTS
@@ -6,7 +6,7 @@
     2. Buttons, icon buttons
     3. Form elements (field, select, switch)
     4. Labels, chips, small text
-    5. Public header, total card, tabs, footer
+    5. Brand bar, public header, total card, tabs, footer
     6. Entry gate (PIN)
     7. Organizer header and panels
     8. Entrant list
@@ -177,19 +177,47 @@ svg { flex: none; }
 
 .input--search { flex: none; background-color: var(--bg); }
 
-/* custom dropdown arrow, made of two gradients */
+/* dropdown: the chevron is a real SVG next to the field, so it takes the
+   theme colour and stays crisp; the native arrow is switched off. */
+.select-wrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
 .select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 40px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: right 20px center, right 14px center;
-  background-size: 6px 6px;
-  background-repeat: no-repeat;
+  padding-right: 44px;
+  background-color: var(--surface);
+  background-image: none;
   font-weight: 600;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.select-wrap__arrow {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.select-wrap:active .select { background-color: var(--surface-2); }
+
+/* the native option list follows the system, these two keep it readable on
+   Android and Windows when the app is in dark mode */
+.select option {
+  background-color: var(--surface);
+  color: var(--ink);
 }
 
 /* switch: the whole label is tappable */
@@ -269,9 +297,59 @@ svg { flex: none; }
 }
 
 .note { color: var(--muted); font-size: var(--fs-label); text-align: center; }
+
+/* closed competition: the notice and the button that opens it again */
+.closed-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px var(--pad);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
 .error-text { color: var(--danger); font-size: var(--fs-label); font-weight: 600; }
 
-/* ============ 5. Public view ============ */
+/* ============ 5. Brand bar and public view ============ */
+
+/* the emblem on a slice of dark water, with the gold hairline of the logo ring */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--brand-edge);
+  border-radius: var(--r-md);
+  background:
+    radial-gradient(120% 140% at 12% 0%, rgb(255 255 255 / 0.10), transparent 60%),
+    linear-gradient(135deg, var(--brand-1), var(--brand-2));
+  box-shadow: var(--shadow-card);
+}
+
+.brand__logo {
+  flex: none;
+  width: 54px;
+  height: auto;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
+}
+
+.brand__name {
+  min-width: 0;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  overflow-wrap: anywhere;
+}
+
+.brand__name span {
+  display: block;
+  color: #ffffff;
+  font-size: 0.86em;
+}
 
 .pub-head {
   display: flex;
@@ -309,6 +387,7 @@ svg { flex: none; }
 .total-card__side { align-items: flex-end; margin-left: auto; }
 
 .total-card__value {
+  color: var(--gold-ink);
   font-size: var(--fs-total);
   font-weight: 700;
   line-height: 1.1;
@@ -323,7 +402,7 @@ svg { flex: none; }
 }
 
 /* closing summary at the bottom of the results: set apart with the accent colour */
-.total-card--closing { border-color: var(--accent); background: var(--surface-2); }
+.total-card--closing { border-color: var(--gold-deep); background: var(--surface-2); }
 
 /* tabs */
 .tabs {
@@ -380,7 +459,20 @@ svg { flex: none; }
   text-align: center;
 }
 
-.gate__title { font-size: var(--fs-display); font-weight: 700; line-height: 1.15; }
+.gate__logo {
+  align-self: center;
+  width: min(176px, 48vw);
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgb(13 36 50 / 0.3));
+}
+
+.gate__title {
+  font-family: var(--font-display);
+  font-size: var(--fs-display);
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: center;
+}
 .gate__text { color: var(--muted); text-wrap: balance; }
 .gate__form { display: flex; flex-direction: column; gap: 14px; }
 
@@ -404,7 +496,50 @@ svg { flex: none; }
 
 .adm:has(.composer[hidden]) { --bottom-space: calc(var(--tabbar-h) + var(--safe-b)); }
 
-.adm-head { display: flex; align-items: flex-end; gap: 12px; }
+.adm-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--brand-edge);
+  border-radius: var(--r-md);
+  background:
+    radial-gradient(120% 140% at 10% 0%, rgb(255 255 255 / 0.10), transparent 60%),
+    linear-gradient(135deg, var(--brand-1), var(--brand-2));
+}
+
+.adm-head__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-head__logo {
+  flex: none;
+  width: 38px;
+  height: auto;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
+}
+
+/* the label sits on the dark band, so it needs its own colour */
+.adm-head__label {
+  flex: 1;
+  min-width: 0;
+  color: var(--gold);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* the plus button on the dark band */
+.icon-btn--brand {
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(255 255 255 / 0.1);
+  color: #ffffff;
+}
+
+.icon-btn--brand:active:not(:disabled) { background: rgb(255 255 255 / 0.22); }
 
 .adm-sub {
   display: flex;
@@ -499,22 +634,27 @@ svg { flex: none; }
   align-items: center;
   gap: 4px;
   padding: 28px var(--pad) 32px;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--brand-edge);
   border-radius: var(--r-md);
-  background: var(--surface);
+  background:
+    radial-gradient(120% 120% at 50% 0%, rgb(255 255 255 / 0.10), transparent 62%),
+    linear-gradient(160deg, var(--brand-1), var(--brand-2));
   box-shadow: var(--shadow-card);
+  color: #ffffff;
   text-align: center;
   animation: reveal-in 180ms ease-out;
 }
 
 .reveal-card__peg {
-  color: var(--accent);
-  font-size: clamp(96px, 34vw, 144px);
-  font-weight: 700;
+  color: var(--gold);
+  font-family: var(--font-display);
+  text-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+  font-size: clamp(88px, 31vw, 132px);
+  font-weight: 400;
   line-height: 1;
 }
 
-.reveal-card__label { color: var(--muted); font-size: var(--fs-label); font-weight: 500; }
+.reveal-card__label { color: rgb(255 255 255 / 0.72); font-size: var(--fs-label); font-weight: 500; }
 
 .reveal-card__name {
   max-width: 100%;
@@ -626,10 +766,10 @@ svg { flex: none; }
   transition: width 200ms ease;
 }
 
-.angler-card.is-leader { border-color: var(--accent); }
-.angler-card.is-leader .peg-badge { background: var(--accent); color: var(--on-accent); }
-.angler-card.is-leader .angler-card__weight { color: var(--accent); }
-.angler-card.is-leader .bar__fill { background: var(--accent); }
+.angler-card.is-leader { border-color: var(--gold-deep); }
+.angler-card.is-leader .peg-badge { background: linear-gradient(170deg, var(--gold), var(--gold-deep)); color: var(--on-gold); }
+.angler-card.is-leader .angler-card__weight { color: var(--gold-ink); }
+.angler-card.is-leader .bar__fill { background: linear-gradient(90deg, var(--gold-deep), var(--gold)); }
 
 /* ============ 11. Results: podium, ranking ============ */
 
@@ -655,7 +795,13 @@ svg { flex: none; }
   text-align: center;
 }
 
-.podium__col--1 { min-height: 184px; border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.podium__col--1 {
+  min-height: 184px;
+  border-color: var(--gold-deep);
+  background: linear-gradient(170deg, var(--gold), var(--gold-deep));
+  color: var(--on-gold);
+  box-shadow: 0 2px 10px rgb(198 134 12 / 0.35);
+}
 .podium__col--2 { min-height: 148px; }
 .podium__col--3 { min-height: 128px; }
 
@@ -710,7 +856,7 @@ svg { flex: none; }
 
 /* first place (the list is always in order) */
 .rank-row:first-child .rank-row__pos,
-.rank-row:first-child .rank-row__weight { color: var(--accent); font-weight: 700; }
+.rank-row:first-child .rank-row__weight { color: var(--gold-ink); font-weight: 700; }
 
 /* ============ 12. Bottom bars ============ */
 
@@ -784,10 +930,15 @@ svg { flex: none; }
   max-height: min(calc(5 * var(--tap) + 4px), 40vh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-inline: 8px;
+  padding-inline: 8px 10px;
   border-bottom: 1px solid var(--line);
   box-shadow: var(--shadow-sheet);
-  background: var(--surface);
+  background:
+    linear-gradient(var(--surface) 40%, rgb(255 255 255 / 0)) top / 100% 22px no-repeat local,
+    linear-gradient(rgb(255 255 255 / 0), var(--surface) 60%) bottom / 100% 22px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(13 36 50 / 0.35), rgb(255 255 255 / 0)) top / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(13 36 50 / 0.35), rgb(255 255 255 / 0)) bottom / 100% 14px no-repeat scroll,
+    var(--surface);
 }
 
 .suggest + .suggest { border-top: 1px solid var(--line-soft); }
@@ -915,12 +1066,23 @@ svg { flex: none; }
   flex-wrap: wrap;
   align-content: flex-start;
   gap: var(--gap);
-  max-height: 232px;
-  max-height: min(232px, 30dvh);
+  /* exactly four rows of chips, so nothing is half-cut until you scroll */
+  max-height: 238px;
+  max-height: min(238px, 32dvh);
   min-height: calc(var(--tap) + 8px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px; /* leaves room for the focus ring */
+  padding: 8px 10px 8px 8px; /* room for the focus ring and the scrollbar */
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  /* the two shadows only show up while there is more above or below, so a
+     half-visible row reads as "scroll me" instead of as a cut-off list */
+  background:
+    linear-gradient(var(--bg) 40%, rgb(255 255 255 / 0)) top / 100% 26px no-repeat local,
+    linear-gradient(rgb(255 255 255 / 0), var(--bg) 60%) bottom / 100% 26px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(13 36 50 / 0.4), rgb(255 255 255 / 0)) top / 100% 16px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(13 36 50 / 0.4), rgb(255 255 255 / 0)) bottom / 100% 16px no-repeat scroll,
+    var(--bg);
 }
 
 .chip-select {

@@ -814,6 +814,16 @@ function wireEvents() {
       await fetchCompetition(state.competitionId);
       renderAdmin();
       clearError();
+      toast('A verseny lezárva.');
+    } catch (e) { showError(e, null); }
+  });
+  $('competition-reopen').addEventListener('click', async () => {
+    try {
+      await db.reopenCompetition(state.competitionId);
+      await fetchCompetition(state.competitionId);
+      renderAdmin();
+      clearError();
+      toast('A verseny újra nyitva – rögzíthetsz fogást.');
     } catch (e) { showError(e, null); }
   });
 

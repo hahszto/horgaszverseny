@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Horgászverseny szervezése telefonról: nevezők, helysorsolás, fogások rögzítése, végeredmény.">
-<meta name="theme-color" content="#eff3f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#101a16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0b2230">
 <title>Horgászverseny</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-64.png" sizes="64x64">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -21,13 +21,18 @@
 <!-- ================= PUBLIC VIEW (#/) ================= -->
 <main class="view" id="view-public" hidden>
 
-  <header class="pub-head">
+  <header class="brand">
+    <img class="brand__logo" src="icons/logo.png" alt="Hahsz tó Lenti" width="409" height="420">
+    <span class="brand__name">Horgász<span>verseny</span></span>
+  </header>
+
+  <div class="pub-head">
     <div class="pub-head__meta">
       <p class="pub-head__date" id="pub-date">&nbsp;</p>
       <h1 class="pub-head__title" id="pub-title">Horgászverseny</h1>
     </div>
     <span class="chip" id="pub-count">0 nevező</span>
-  </header>
+  </div>
 
   <section class="total-card">
     <div class="total-card__main">
@@ -67,6 +72,7 @@
 
   <!-- PIN gate -->
   <section class="gate" id="pin-gate" hidden>
+    <img class="gate__logo" src="icons/logo.png" alt="Hahsz tó Lenti" width="409" height="420">
     <h1 class="gate__title">Szervezői belépés</h1>
     <p class="gate__text">Add meg a szervezői kódot. Csak ezen a telefonon kell egyszer.</p>
     <form class="gate__form" id="pin-form">
@@ -84,13 +90,17 @@
   <div class="adm" id="admin-ui" hidden>
 
     <header class="adm-head">
-      <label class="field field--inline">
-        <span class="field__label" for="competition-select">Verseny</span>
-        <select class="select" id="competition-select"></select>
-      </label>
-      <button class="icon-btn" type="button" id="competition-new" aria-label="Új verseny">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      </button>
+      <div class="adm-head__row">
+        <img class="adm-head__logo" src="icons/logo.png" alt="" width="409" height="420">
+        <span class="adm-head__label" id="competition-label">Verseny</span>
+        <button class="icon-btn icon-btn--brand" type="button" id="competition-new" aria-label="Új verseny">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <span class="select-wrap">
+        <select class="select" id="competition-select" aria-labelledby="competition-label"></select>
+        <svg class="select-wrap__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+      </span>
     </header>
 
     <div class="adm-sub">
@@ -178,7 +188,10 @@
       </section>
 
       <button class="btn btn--danger btn--lg" type="button" id="competition-close">Verseny lezárása</button>
-      <p class="note" id="competition-closed-note" hidden>A verseny le van zárva.</p>
+      <div class="closed-box" id="competition-closed-note" hidden>
+        <p class="note">A verseny le van zárva – fogást rögzíteni már nem lehet.</p>
+        <button class="btn btn--ghost btn--lg" type="button" id="competition-reopen">Lezárás visszavonása</button>
+      </div>
     </section>
 
     <!-- bottom composer: only on the entrants step -->
