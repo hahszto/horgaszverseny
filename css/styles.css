@@ -17,7 +17,8 @@
    13. Catch recording sheet
    14. Feedback: toast, error banner, loader
    15. States
-   16. Wide screens */
+   16. Wide screens
+   17. Horgászrend (public page, bottom) */
 
 /* ============ 1. Base and layout ============ */
 
@@ -1282,3 +1283,173 @@ body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-are
 
   .banner { right: 0; left: 0; width: calc(var(--column) - 24px); }
 }
+
+/* ============ 17. Horgászrend (public page, bottom) ============ */
+
+.rules {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.rules__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap-lg);
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  list-style: none;
+}
+
+/* the browser's own triangle, replaced by the chevron below */
+.rules__summary::-webkit-details-marker { display: none; }
+
+.rules__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rules__title { font-weight: 700; }
+
+.rules__hint {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.rules__chev {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 160ms ease;
+}
+
+.rules[open] .rules__chev { transform: rotate(180deg); }
+.rules__summary:active { background: var(--surface-2); }
+
+.rules__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 16px 20px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 16px;
+}
+
+.rules__lead { color: var(--muted); text-wrap: pretty; }
+
+.rules__group {
+  color: var(--accent-strong);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.rules__group + .rules__list { margin-top: -6px; }
+
+.rules__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rules__list > li {
+  position: relative;
+  padding-left: 18px;
+}
+
+/* the bullet, so the text can wrap under itself cleanly */
+.rules__list > li::before {
+  position: absolute;
+  top: 0.5em;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-bar);
+  content: "";
+}
+
+/* the rules the lake marked as emphatic */
+.rules__list > li.is-key {
+  padding: 8px 12px 8px 14px;
+  border-left: 3px solid var(--gold-deep);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.rules__list > li.is-key::before { display: none; }
+
+.rules__list--warn > li {
+  padding: 8px 12px 8px 14px;
+  border-left: 3px solid var(--danger);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--danger-soft);
+}
+
+.rules__list--warn > li::before { display: none; }
+
+.rules__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding-left: 14px;
+  color: var(--muted);
+}
+
+.rules__sub > li { position: relative; padding-left: 14px; }
+
+.rules__sub > li::before {
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 8px;
+  height: 1.5px;
+  background: var(--faint);
+  content: "";
+}
+
+/* the two numbers worth calling from the bank */
+.rules__contact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg);
+}
+
+.rules__phone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.rules__who { color: var(--muted); font-size: var(--fs-label); }
+.rules__num { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.rules__phone:active { background: var(--surface-2); }
