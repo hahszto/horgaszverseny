@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Horgászverseny szervezése telefonról: nevezők, helysorsolás, fogások rögzítése, végeredmény.">
+<meta name="description" content="Horgászverseny telefonról: nevezők, helysorsolás, fogások, eredmény.">
 <meta name="theme-color" content="#0b2230">
 <title>Horgászverseny</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -52,12 +52,12 @@
 
   <section class="panel" id="pub-panel-results" role="tabpanel">
     <ol class="rank-list" id="pub-rank"></ol>
-    <p class="empty" id="pub-rank-empty">Még nincs rögzített fogás.</p>
+    <p class="empty" id="pub-rank-empty">Még nincs fogás.</p>
   </section>
 
   <section class="panel" id="pub-panel-pegs" role="tabpanel" hidden>
     <ul class="peg-list" id="pub-pegs"></ul>
-    <p class="empty" id="pub-pegs-empty">A sorsolás még nem történt meg.</p>
+    <p class="empty" id="pub-pegs-empty">Még nincs sorsolás.</p>
   </section>
 
   <footer class="pub-foot">
@@ -147,7 +147,7 @@
   <section class="gate" id="pin-gate" hidden>
     <img class="gate__logo" src="icons/logo.png" alt="Hahsz tó Lenti" width="409" height="420">
     <h1 class="gate__title">Szervezői belépés</h1>
-    <p class="gate__text">Add meg a szervezői kódot. Csak ezen a telefonon kell egyszer.</p>
+    <p class="gate__text">Elég egyszer megadni ezen a telefonon.</p>
     <form class="gate__form" id="pin-form">
       <label class="field">
         <span class="field__label" for="pin-input">Kód</span>
@@ -166,6 +166,9 @@
       <div class="adm-head__row">
         <img class="adm-head__logo" src="icons/logo.png" alt="" width="409" height="420">
         <span class="adm-head__label" id="competition-label">Verseny</span>
+        <button class="icon-btn icon-btn--brand" type="button" id="competition-edit" aria-label="Verseny szerkesztése">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg>
+        </button>
         <button class="icon-btn icon-btn--brand" type="button" id="competition-new" aria-label="Új verseny">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -187,7 +190,7 @@
     <!-- 1. ENTRANTS -->
     <section class="panel panel--step" id="panel-entrants" data-step="entrants">
       <ol class="entrant-list" id="entrant-list"></ol>
-      <p class="empty" id="entrant-empty">Még nincs nevező – írd be az első nevet lent.</p>
+      <p class="empty" id="entrant-empty">Írd be az első nevet lent.</p>
     </section>
 
     <!-- 2. PEG DRAW -->
@@ -204,7 +207,7 @@
       </div>
 
       <div class="draw-stage" id="draw-stage">
-        <p class="empty" id="draw-empty">Minden nevező megvan? Indítsd el a sorsolást.</p>
+        <p class="empty" id="draw-empty">Indítsd el a sorsolást.</p>
         <div class="reveal-card" id="reveal-card" hidden>
           <span class="reveal-card__peg" id="reveal-peg">1</span>
           <span class="reveal-card__label">hely</span>
@@ -247,7 +250,7 @@
       </div>
 
       <ol class="rank-list" id="adm-rank"></ol>
-      <p class="empty" id="adm-rank-empty">Még nincs rögzített fogás.</p>
+      <p class="empty" id="adm-rank-empty">Még nincs fogás.</p>
 
       <section class="total-card total-card--closing">
         <div class="total-card__main">
@@ -262,9 +265,12 @@
 
       <button class="btn btn--danger btn--lg" type="button" id="competition-close">Verseny lezárása</button>
       <div class="closed-box" id="competition-closed-note" hidden>
-        <p class="note">A verseny le van zárva – fogást rögzíteni már nem lehet.</p>
+        <p class="note">A verseny le van zárva.</p>
         <button class="btn btn--ghost btn--lg" type="button" id="competition-reopen">Lezárás visszavonása</button>
       </div>
+
+      <button class="btn btn--ghost btn--lg" type="button" id="competition-export">Minden adat mentése</button>
+
     </section>
 
     <!-- bottom composer: only on the entrants step -->
@@ -318,10 +324,12 @@
       <span class="weight-row__unit">g</span>
     </div>
 
-    <input class="input input--search" id="species-search" placeholder="Halfaj keresése…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Halfaj keresése">
+    <input class="input input--search" id="species-search" placeholder="Halfaj…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Halfaj keresése">
     <div class="chip-grid" id="species-chips"></div>
 
     <button class="btn btn--primary btn--lg" type="submit" id="catch-save">Mentés</button>
+    <button class="btn btn--danger btn--lg" type="button" id="catch-delete" hidden>Fogás törlése</button>
+    <button class="btn btn--ghost btn--sm" type="button" id="catch-cancel-edit" hidden>Mégsem</button>
   </form>
 
   <h3 class="sheet__subtitle" id="catch-list-title">Eddigi fogásai</h3>
@@ -329,10 +337,77 @@
   <p class="empty" id="catch-empty">Még nincs fogása.</p>
 </section>
 
+<!-- ================= COMPETITION SHEET (new and edit) ================= -->
+<div class="sheet-backdrop" id="competition-backdrop" hidden></div>
+<section class="sheet" id="competition-sheet" role="dialog" aria-modal="true" aria-labelledby="competition-sheet-title" hidden>
+  <div class="sheet__grip" aria-hidden="true"></div>
+  <header class="sheet__head">
+    <h2 class="sheet__title" id="competition-sheet-title">Verseny</h2>
+    <button class="icon-btn" type="button" id="competition-sheet-close" aria-label="Bezárás">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <form class="sheet__form" id="competition-form">
+    <label class="field">
+      <span class="field__label" for="competition-name">Név</span>
+      <input class="input" id="competition-name" autocapitalize="sentences" autocomplete="off" enterkeyhint="done" placeholder="Pl. Tavaszi kupa">
+    </label>
+    <label class="field">
+      <span class="field__label" for="competition-date">Dátum</span>
+      <input class="input" id="competition-date" type="date">
+    </label>
+    <button class="btn btn--primary btn--lg" type="submit" id="competition-save">Mentés</button>
+  </form>
+
+    <details class="danger" id="danger-zone">
+      <summary class="danger__summary">
+        <span class="danger__title">Verseny törlése</span>
+        <svg class="rules__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+      </summary>
+      <div class="danger__body">
+        <p class="danger__warn">Törli a versenyt, a nevezőket és az összes fogást.</p>
+        <p class="danger__warn danger__warn--strong">Nem vonható vissza.</p>
+        <p class="note">Előbb mentsd ki az adatokat.</p>
+        <label class="field">
+          <span class="field__label" for="delete-confirm">Írd be a verseny nevét</span>
+          <input class="input" id="delete-confirm" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="A verseny neve">
+        </label>
+        <p class="note" id="delete-hint">A verseny neve: <strong id="delete-name">–</strong></p>
+        <button class="btn btn--danger btn--lg" type="button" id="competition-delete" disabled>Végleges törlés</button>
+      </div>
+    </details>
+</section>
+
+<!-- ================= ENTRANT SHEET (edit) ================= -->
+<div class="sheet-backdrop" id="entrant-backdrop" hidden></div>
+<section class="sheet" id="entrant-sheet" role="dialog" aria-modal="true" aria-labelledby="entrant-sheet-title" hidden>
+  <div class="sheet__grip" aria-hidden="true"></div>
+  <header class="sheet__head">
+    <h2 class="sheet__title" id="entrant-sheet-title">Nevező módosítása</h2>
+    <button class="icon-btn" type="button" id="entrant-sheet-close" aria-label="Bezárás">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <form class="sheet__form" id="entrant-edit-form">
+    <label class="field">
+      <span class="field__label" for="entrant-name">Név</span>
+      <input class="input" id="entrant-name" autocapitalize="words" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    </label>
+    <label class="field">
+      <span class="field__label" for="entrant-peg">Hely</span>
+      <input class="input" id="entrant-peg" inputmode="numeric" autocomplete="off" placeholder="Még nincs">
+    </label>
+    <button class="btn btn--primary btn--lg" type="submit" id="entrant-save">Mentés</button>
+    <button class="btn btn--danger btn--lg" type="button" id="entrant-delete">Nevező törlése</button>
+  </form>
+</section>
+
 <!-- ================= FEEDBACK ================= -->
 <div class="toast-area" id="toast-area" aria-live="polite"></div>
 <div class="banner banner--error" id="error-banner" role="alert" hidden>
-  <span class="banner__text" id="error-text">Nem sikerült menteni – nincs internet?</span>
+  <span class="banner__text" id="error-text">Nem sikerült menteni.</span>
   <button class="btn btn--ghost btn--sm" type="button" id="error-retry">Újra</button>
 </div>
 <div class="boot" id="boot"><p>Betöltés…</p></div>
@@ -342,9 +417,17 @@
   <li class="rank-row">
     <span class="rank-row__pos"></span>
     <span class="rank-row__name"></span>
-    <span class="rank-row__peg"></span>
-    <span class="rank-row__count"></span>
-    <span class="rank-row__weight"></span>
+    <span class="rank-row__weight"><span class="rank-row__num"></span><span class="unit">g</span></span>
+    <span class="rank-row__stats">
+      <span class="rank-row__stat rank-row__count" title="Fogott halak száma">
+        <svg class="rank-row__ico rank-row__ico--fish" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="14.6" cy="12" rx="7.4" ry="4.6"/><path d="M7.6 12 1.8 8.1v7.8z"/></svg>
+        <b></b>
+      </span>
+      <span class="rank-row__stat rank-row__max" title="Legnagyobb hal">
+        <svg class="rank-row__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5.5M5.5 12l6.5-6.5 6.5 6.5"/></svg>
+        <b></b>
+      </span>
+    </span>
   </li>
 </template>
 
@@ -355,13 +438,23 @@
   </li>
 </template>
 
+<template id="tpl-peg-row-edit">
+  <li class="peg-row">
+    <span class="peg-row__num"></span>
+    <span class="peg-row__name"></span>
+    <button class="icon-btn" type="button" data-act="edit" aria-label="Hely módosítása">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg>
+    </button>
+  </li>
+</template>
+
 <template id="tpl-entrant-row">
   <li class="entrant-row">
     <span class="avatar"></span>
     <span class="entrant-row__name"></span>
     <span class="entrant-row__meta"></span>
-    <button class="icon-btn icon-btn--danger" type="button" data-act="remove" aria-label="Nevező törlése">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+    <button class="icon-btn" type="button" data-act="edit" aria-label="Nevező szerkesztése">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg>
     </button>
   </li>
 </template>
@@ -394,8 +487,8 @@
     <span class="catch-row__weight"></span>
     <span class="catch-row__species"></span>
     <time class="catch-row__time"></time>
-    <button class="icon-btn icon-btn--danger" type="button" data-act="remove" aria-label="Fogás törlése">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>
+    <button class="icon-btn" type="button" data-act="edit" aria-label="Fogás szerkesztése">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></svg>
     </button>
   </li>
 </template>

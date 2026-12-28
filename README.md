@@ -12,11 +12,17 @@ Cím: <https://hahszto.github.io/horgaszverseny/>
 
 Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://hahszto.github.io/horgaszverseny/#/szervezo>), és írd be a `js/config.js`-ben megadott szervezői kódot. A kódot egy telefonon elég egyszer megadni. Hozz létre egy versenyt, és legyen bekapcsolva az „Ez az aktív verseny” kapcsoló. Utána négy lépés:
 
-1. **Nevezők** – írd be a neveket. A korábbi versenyzőket gépelés közben felajánlja.
+1. **Nevezők** – írd be a neveket. A korábbi versenyzőket gépelés közben felajánlja: azokat, akik már voltak egy **lezárt** versenyen. (Ugyanígy a halfajok sorrendje is csak a lezárt versenyek fogásaiból jön, így egy félbehagyott próbálkozás nem rondít bele a listákba.)
 2. **Sorsolás** – állítsd be a helyek számát, indítsd el a sorsolást, és a „Következő” gombbal fedd fel egyenként a helyeket.
 3. **Fogások** – koppints a horgászra, írd be a súlyt grammban (pl. `1250`), válassz halfajt, majd „Mentés”.
 4. **Eredmény** – dobogó, teljes sorrend és összfogás. A végén „Verseny lezárása”.
    Ha mégis maradt egy fogás, a lezárt versenyen a „Lezárás visszavonása” gombbal újra kinyitható, és utána ugyanúgy lehet rögzíteni.
+
+**Javítás.** Mindenhol van ceruza gomb: a verseny neve mellett, minden nevezőnél és minden fogásnál. Ugyanaz az űrlap nyílik meg, mint amibe az adat eredetileg bekerült, a mentés felülírja a régit. A törlés is ott van, az űrlap alján: így egy elgépelt súly, rossz halfaj, elírt név vagy hely utólag is rendbe tehető.
+
+**Adatok mentése.** Az Eredmény lap alján a „Minden adat mentése” gomb letölt egy fájlt **az összes versennyel**: minden versenynél a nevezők a kisorsolt helyükkel, és minden fogás a horgász nevével, súlyával (grammban), fajával és időpontjával. A fájl neve a mai dátum, pl. `horgaszverseny-2026-12-28.json`.
+
+**Verseny törlése.** A verseny neve melletti ceruza gombra kattintva, az űrlap alján a piros dobozban. A gomb csak akkor élesedik, ha begépeled a verseny nevét, utána még egy megerősítő kérdés jön. A törlés a nevezőket és az összes fogást is elviszi, és **nem vonható vissza** – előtte érdemes menteni.
 
 ### Nyilvános oldal
 

@@ -36,6 +36,21 @@ function validWeight(grams) {
   return g / 1000;
 }
 
+function validDate(value) {
+  const t = String(value ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(t))) {
+    throw new Error('A dátum formátuma: ÉÉÉÉ-HH-NN.');
+  }
+  return t;
+}
+
+function validPeg(value) {
+  if (value === null || value === '') return null;
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n) || n < 1 || n > 999) throw new Error('A hely száma 1 és 999 között legyen.');
+  return n;
+}
+
 const toCompetition = (c) => ({
   id: c.id,
   name: c.name,
@@ -66,13 +81,35 @@ const toCatch = (c) => ({
   recorded_at: c.recorded_at,
 });
 
+// the raw rows for the backup file: everything the database holds, with the
+// weights in grams so the file matches what the app shows
+const toEntrantRow = (e) => ({
+  id: e.id,
+  competition_id: e.competition_id,
+  angler_id: e.angler_id,
+  name: e.name,
+  peg: e.peg,
+  created_at: e.created_at,
+});
+
+const toCatchRow = (c) => ({
+  id: c.id,
+  competition_id: c.competition_id,
+  entrant_id: c.entrant_id,
+  weight_g: Math.round(Number(c.weight_kg) * 1000),
+  species: c.species ?? null,
+  recorded_at: c.recorded_at,
+});
+
 // by peg (undrawn ones last), then by name
 const entrantOrder = (a, b) =>
   (a.peg ?? Infinity) - (b.peg ?? Infinity) || a.name.localeCompare(b.name, 'hu') || 0;
 
 /* ---------- counter cache ---------- */
 
-// Loads on first use, then serves from memory; after a write we adjust it in place.
+// Loads on first use, then serves from memory until reset() drops it. The
+// counts only change when a competition is closed, reopened or deleted, which
+// is rare, so reloading then is cheaper than tracking every single write.
 function counter(load) {
   let promise = null;
 
@@ -90,18 +127,8 @@ function counter(load) {
   };
 
   return {
-    isLoaded: () => promise !== null,
     async read() {
       return new Map(await getMap()); // a copy, so the caller cannot modify ours
-    },
-    async adjust(key, delta) {
-      if (!promise || !key) return; // not loaded yet: the query will be fresh anyway
-      try {
-        const m = await promise;
-        const next = (m.get(key) ?? 0) + delta;
-        if (next > 0) m.set(key, next);
-        else m.delete(key);
-      } catch { /* the next read reloads it */ }
     },
     reset() { promise = null; },
   };
@@ -140,7 +167,7 @@ async function request(path, { method = 'GET', body, prefer } = {}) {
       response = await attempt();
     }
   } catch (e) {
-    throw new Error('Nincs kapcsolat a szerverrel. Ellenőrizd az internetet.', { cause: e });
+    throw new Error('Nincs kapcsolat a szerverrel.', { cause: e });
   }
 
   const { res, text } = response;
@@ -195,10 +222,27 @@ async function updateCompetition(id, fields) {
 }
 
 function supabaseBackend() {
-  const participation = counter(async () =>
-    (await allRows('entrant?select=angler_id&order=id')).map((r) => r.angler_id));
-  const species = counter(async () =>
-    (await allRows('catch?select=species&order=id')).map((r) => r.species));
+  // Only finished (closed) competitions feed the registry. A name or a species
+  // that exists only in a running competition — or in one that was deleted — is
+  // not kept, so the suggestions stay the history of real, completed events.
+  const closedIds = async () =>
+    (await allRows('competition?select=id&closed=is.true&order=id')).map((r) => r.id);
+  const ofClosed = (ids) => `competition_id=in.(${ids.map((id) => `"${id}"`).join(',')})`;
+
+  const participation = counter(async () => {
+    const ids = await closedIds();
+    if (!ids.length) return [];
+    return (await allRows(`entrant?select=angler_id&${ofClosed(ids)}&order=id`)).map((r) => r.angler_id);
+  });
+  const species = counter(async () => {
+    const ids = await closedIds();
+    if (!ids.length) return [];
+    return (await allRows(`catch?select=species&${ofClosed(ids)}&order=id`)).map((r) => r.species);
+  });
+
+  // the counters change when a competition finishes or disappears, not on each
+  // entrant or catch, so they are simply dropped and reloaded on next use
+  const resetCounters = () => { species.reset(); participation.reset(); };
 
   const listAnglers = async () =>
     (await allRows('angler?select=id,name&order=name,id')).map(toAngler);
@@ -241,12 +285,31 @@ function supabaseBackend() {
       await updateCompetition(id, { peg_count: n });
     },
 
+    // corrections to the competition itself
+    async editCompetition(id, { name, heldOn }) {
+      const patch = {};
+      if (name !== undefined) patch.name = requiredName(name);
+      if (heldOn !== undefined) patch.held_on = validDate(heldOn);
+      if (!Object.keys(patch).length) return;
+      await updateCompetition(id, patch);
+    },
+
     async closeCompetition(id) {
       await updateCompetition(id, { closed: true });
+      resetCounters();
     },
 
     async reopenCompetition(id) {
       await updateCompetition(id, { closed: false });
+      resetCounters();
+    },
+
+    // the entrant and catch rows go with it: both reference competition(id)
+    // with "on delete cascade", so the competition's catches and its entrants
+    // disappear with it, and stop counting towards the registry.
+    async deleteCompetition(id) {
+      await request(`competition?id=${eq(id)}`, { method: 'DELETE' });
+      resetCounters();
     },
 
     listAnglers,
@@ -274,18 +337,44 @@ function supabaseBackend() {
         angler_id: anglerId,
         name: requiredName(name),
       });
-      await participation.adjust(row.angler_id, 1);
+      resetCounters();
       return toEntrant(row);
     },
 
     async removeEntrant(id) {
-      // the entrant's catches are deleted by cascade, so note them first for the species counter
-      const theirCatches = species.isLoaded()
-        ? await request(`catch?select=species&entrant_id=${eq(id)}`)
-        : [];
-      const deleted = await request(`entrant?id=${eq(id)}`, { method: 'DELETE' });
-      for (const e of deleted ?? []) await participation.adjust(e.angler_id, -1);
-      if (deleted?.length) for (const c of theirCatches) await species.adjust(c.species, -1);
+      // the entrant's catches go with them, by cascade
+      await request(`entrant?id=${eq(id)}`, { method: 'DELETE' });
+      resetCounters();
+    },
+
+    // A correction to the name is a correction to who this is: the entrant is
+    // pointed at the angler of that name, creating them if they are new.
+    async renameEntrant(entrantId, newName) {
+      const clean = requiredName(newName);
+      const angler = await this.createAngler(clean);
+      try {
+        const rows = await request(`entrant?id=${eq(entrantId)}`, {
+          method: 'PATCH',
+          body: { angler_id: angler.id, name: angler.name },
+        });
+        if (!rows?.length) throw new Error('A nevező nem található.');
+        resetCounters();
+        return toEntrant(rows[0]);
+      } catch (e) {
+        if (e.status === 409 || e.code === '23505') {
+          throw new Error('Ez a horgász már nevezett erre a versenyre.');
+        }
+        throw e;
+      }
+    },
+
+    async setPeg(entrantId, peg) {
+      const rows = await request(`entrant?id=${eq(entrantId)}`, {
+        method: 'PATCH',
+        body: { peg: validPeg(peg) },
+      });
+      if (!rows?.length) throw new Error('A nevező nem található.');
+      return toEntrant(rows[0]);
     },
 
     async savePegs(competitionId, pairs) {
@@ -308,13 +397,40 @@ function supabaseBackend() {
         weight_kg: validWeight(grams),
         species: String(speciesName ?? '').trim() || null,
       });
-      await species.adjust(row.species, 1);
+      resetCounters();
       return toCatch(row);
     },
 
+    // everything in the database, for the backup file
+    async exportEverything() {
+      const [competitions, entrants, catches] = await Promise.all([
+        allRows('competition?select=*&order=held_on.desc,created_at.desc'),
+        allRows('entrant?select=*&order=competition_id,peg,name'),
+        allRows('catch?select=*&order=competition_id,recorded_at'),
+      ]);
+      return {
+        competitions: competitions.map(toCompetition),
+        entrants: entrants.map(toEntrantRow),
+        catches: catches.map(toCatchRow),
+      };
+    },
+
     async removeCatch(id) {
-      const deleted = await request(`catch?id=${eq(id)}`, { method: 'DELETE' });
-      for (const c of deleted ?? []) await species.adjust(c.species, -1);
+      await request(`catch?id=${eq(id)}`, { method: 'DELETE' });
+      resetCounters();
+    },
+
+    async updateCatch(id, grams, speciesName) {
+      const rows = await request(`catch?id=${eq(id)}`, {
+        method: 'PATCH',
+        body: {
+          weight_kg: validWeight(grams),
+          species: String(speciesName ?? '').trim() || null,
+        },
+      });
+      if (!rows?.length) throw new Error('A fogás nem található.');
+      resetCounters();
+      return toCatch(rows[0]);
     },
 
     speciesCounts: () => species.read(),
@@ -381,8 +497,17 @@ function demoBackend() {
     save(data);
   };
 
-  const participation = counter(async () => read().entrant.map((e) => e.angler_id));
-  const species = counter(async () => read().catch.map((c) => c.species));
+  // same rule as the live backend: only finished competitions are remembered
+  const closedIdSet = () => new Set(read().competition.filter((c) => c.closed).map((c) => c.id));
+  const participation = counter(async () => {
+    const ids = closedIdSet();
+    return read().entrant.filter((e) => ids.has(e.competition_id)).map((e) => e.angler_id);
+  });
+  const species = counter(async () => {
+    const ids = closedIdSet();
+    return read().catch.filter((c) => ids.has(c.competition_id)).map((c) => c.species);
+  });
+  const resetCounters = () => { species.reset(); participation.reset(); };
 
   const entrantsOf = (data, competitionId) =>
     data.entrant.filter((e) => e.competition_id === competitionId).map(toEntrant).sort(entrantOrder);
@@ -441,12 +566,31 @@ function demoBackend() {
       updateCompetition(id, { peg_count: n });
     },
 
+    async editCompetition(id, { name, heldOn }) {
+      const patch = {};
+      if (name !== undefined) patch.name = requiredName(name);
+      if (heldOn !== undefined) patch.held_on = validDate(heldOn);
+      if (Object.keys(patch).length) updateCompetition(id, patch);
+    },
+
     async closeCompetition(id) {
       updateCompetition(id, { closed: true });
+      resetCounters();
     },
 
     async reopenCompetition(id) {
       updateCompetition(id, { closed: false });
+      resetCounters();
+    },
+
+    async deleteCompetition(id) {
+      const data = read();
+      findById(data.competition, id, 'A verseny nem található.');
+      data.catch = data.catch.filter((c) => c.competition_id !== id);
+      data.entrant = data.entrant.filter((e) => e.competition_id !== id);
+      data.competition = data.competition.filter((c) => c.id !== id);
+      save(data);
+      resetCounters();
     },
 
     async listAnglers() {
@@ -488,7 +632,7 @@ function demoBackend() {
       };
       data.entrant.push(row);
       save(data);
-      await participation.adjust(anglerId, 1);
+      resetCounters();
       return toEntrant(row);
     },
 
@@ -496,12 +640,34 @@ function demoBackend() {
       const data = read();
       const row = data.entrant.find((e) => e.id === id);
       if (!row) return;
-      const theirCatches = data.catch.filter((c) => c.entrant_id === id);
       data.entrant = data.entrant.filter((e) => e.id !== id);
       data.catch = data.catch.filter((c) => c.entrant_id !== id);
       save(data);
-      await participation.adjust(row.angler_id, -1);
-      for (const c of theirCatches) await species.adjust(c.species, -1);
+      resetCounters();
+    },
+
+    async renameEntrant(entrantId, newName) {
+      const clean = requiredName(newName);
+      const angler = await this.createAngler(clean);
+      const data = read();
+      const row = findById(data.entrant, entrantId, 'A nevező nem található.');
+      const clash = data.entrant.some(
+        (e) => e.competition_id === row.competition_id && e.angler_id === angler.id && e.id !== row.id
+      );
+      if (clash) throw new Error('Ez a horgász már nevezett erre a versenyre.');
+      row.angler_id = angler.id;
+      row.name = angler.name;
+      save(data);
+      resetCounters();
+      return toEntrant(row);
+    },
+
+    async setPeg(entrantId, peg) {
+      const data = read();
+      const row = findById(data.entrant, entrantId, 'A nevező nem található.');
+      row.peg = validPeg(peg);
+      save(data);
+      return toEntrant(row);
     },
 
     async savePegs(competitionId, pairs) {
@@ -536,7 +702,7 @@ function demoBackend() {
       };
       data.catch.push(row);
       save(data);
-      await species.adjust(row.species, 1);
+      resetCounters();
       return toCatch(row);
     },
 
@@ -546,7 +712,28 @@ function demoBackend() {
       if (!row) return;
       data.catch = data.catch.filter((c) => c.id !== id);
       save(data);
-      await species.adjust(row.species, -1);
+      resetCounters();
+    },
+
+    async updateCatch(id, grams, speciesName) {
+      const data = read();
+      const row = findById(data.catch, id, 'A fogás nem található.');
+      row.weight_kg = validWeight(grams);
+      row.species = String(speciesName ?? '').trim() || null;
+      save(data);
+      resetCounters();
+      return toCatch(row);
+    },
+
+    async exportEverything() {
+      const data = read();
+      return {
+        competitions: [...data.competition]
+          .sort((a, b) => String(b.held_on).localeCompare(String(a.held_on)))
+          .map(toCompetition),
+        entrants: data.entrant.map(toEntrantRow),
+        catches: data.catch.map(toCatchRow),
+      };
     },
 
     speciesCounts: () => species.read(),

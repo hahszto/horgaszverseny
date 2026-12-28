@@ -18,7 +18,8 @@
    14. Feedback: toast, error banner, loader
    15. States
    16. Wide screens
-   17. Horgászrend (public page, bottom) */
+   17. Horgászrend (public page, bottom)
+   18. Veszélyes zóna: verseny törlése */
 
 /* ============ 1. Base and layout ============ */
 
@@ -821,43 +822,98 @@ svg { flex: none; }
 .podium__weight { font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
 .podium__col--1 .podium__weight { font-size: var(--fs-title); }
 
-/* five-column row: position, name, peg, count, weight */
-/* Two rows: position + name + weight on top, peg and count below.
-   This way long names are not truncated even at 390 px. */
+/* The name gets all the width it can: the position on the left, then the name,
+   and on the right the sum with the two small figures under it. The sum is the
+   headline, because the ranking is decided by it. */
 .rank-row {
   display: grid;
-  grid-template-columns: 28px auto auto minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   grid-template-areas:
-    "pos name  name  name weight"
-    "pos peg   count .    weight";
+    "pos name weight"
+    "pos name stats";
   align-items: center;
-  column-gap: 10px;
-  row-gap: 2px;
-  min-height: 62px;
-  padding: 10px 12px;
+  column-gap: 9px;
+  row-gap: 0;
+  min-height: 54px;
+  padding: 7px 10px 7px 8px;
 }
-.rank-row__pos { grid-area: pos; }
-.rank-row__name { grid-area: name; }
-.rank-row__peg { grid-area: peg; }
-.rank-row__count { grid-area: count; }
-.rank-row__weight { grid-area: weight; }
 
-.rank-row > span {
+.rank-row__pos {
+  grid-area: pos;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+.rank-row__name {
+  grid-area: name;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
   min-width: 0;
+  /* a long name is cut with an ellipsis, it never pushes the sum off the row */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.rank-row__pos { color: var(--muted); font-weight: 600; text-align: center; }
-.rank-row__name { font-weight: 500; }
-.rank-row__peg,
-.rank-row__count { color: var(--muted); font-size: var(--fs-meta); text-align: left; }
-.rank-row__weight { font-weight: 700; text-align: right; font-size: 18px; }
+.rank-row__weight {
+  grid-area: weight;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  justify-content: flex-end;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.rank-row__num {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.rank-row__weight .unit {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* the catch count and the biggest fish, in one quiet line under the sum */
+.rank-row__stats {
+  grid-area: stats;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rank-row__stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rank-row__stat[hidden] { display: none; }
+.rank-row__stat b { font-weight: 600; }
+.rank-row__ico {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+.rank-row__ico--fish { fill: currentColor; stroke: none; }
 
 /* first place (the list is always in order) */
 .rank-row:first-child .rank-row__pos,
-.rank-row:first-child .rank-row__weight { color: var(--gold-ink); font-weight: 700; }
+.rank-row:first-child .rank-row__num { color: var(--gold-ink); }
+.rank-row:first-child .rank-row__num { font-size: 24px; }
 
 /* ============ 12. Bottom bars ============ */
 
@@ -1419,3 +1475,54 @@ body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-are
 }
 
 .rules__tel:active { color: var(--accent-strong); }
+
+/* ============ 18. Veszélyes zóna: verseny törlése ============ */
+
+.danger {
+  border: 1px solid var(--danger);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.danger__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--tap-lg);
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  color: var(--danger);
+  cursor: pointer;
+  list-style: none;
+}
+
+.danger__summary::-webkit-details-marker { display: none; }
+.danger__title { font-weight: 700; }
+.danger__summary .rules__chev { stroke: var(--danger); }
+.danger[open] .rules__chev { transform: rotate(180deg); }
+.danger__summary:active { background: var(--danger-soft); }
+
+.danger__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-top: 1px solid var(--danger);
+  background: var(--danger-soft);
+  border-radius: 0 0 var(--r-md) var(--r-md);
+}
+
+.danger__warn { color: var(--danger); font-weight: 600; }
+.danger__warn--strong { font-size: var(--fs-title); font-weight: 700; line-height: 1.25; }
+.danger__body .note { color: var(--muted); text-align: left; }
+.danger__body .field__label { color: var(--danger); font-weight: 600; }
+.danger__body .input { background-color: var(--surface); border-color: var(--danger); }
+
+/* the final button must not blend into the warning panel behind it */
+.danger__body .btn--danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-danger);
+}
+
+.danger__body .btn--danger:active:not(:disabled) { filter: brightness(0.88); }

@@ -22,6 +22,9 @@ const state = {
   anglers: [],
   participation: new Map(),
   speciesCount: new Map(),
+  editingCatchId: null,
+  editingEntrantId: null,
+  competitionSheetMode: 'new',
   step: 'entrants',
   publicTab: 'results',
   pegCount: 0,
@@ -106,6 +109,65 @@ function standings() {
 
 const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0);
 
+/* ---------- export ---------- */
+
+// Every competition in one file: each with its entrant list, the drawn pegs
+// and every catch with who caught it. Weights are whole grammes.
+function buildExport(raw) {
+  const entrantsOf = (id) => raw.entrants.filter((e) => e.competition_id === id);
+  const catchesOf = (id) => raw.catches.filter((c) => c.competition_id === id);
+  const names = new Map(raw.entrants.map((e) => [e.id, e.name]));
+  return {
+    format: 'horgaszverseny-export',
+    version: 2,
+    exported_at: new Date().toISOString(),
+    summary: {
+      competitions: raw.competitions.length,
+      entrants: raw.entrants.length,
+      catches: raw.catches.length,
+      total_weight_g: raw.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0),
+    },
+    competitions: raw.competitions.map((c) => {
+      const rows = catchesOf(c.id);
+      return {
+        name: c.name,
+        held_on: c.held_on,
+        peg_count: c.peg_count,
+        draw_done: c.draw_done,
+        closed: c.closed,
+        total_weight_g: rows.reduce((a, x) => a + (Number(x.weight_g) || 0), 0),
+        entrants: entrantsOf(c.id).map((e) => ({ name: e.name, peg: e.peg })),
+        catches: rows.map((x) => ({
+          entrant: names.get(x.entrant_id) ?? null,
+          weight_g: x.weight_g,
+          species: x.species,
+          recorded_at: x.recorded_at,
+        })),
+      };
+    }),
+  };
+}
+
+function downloadJson(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Safari needs the URL to outlive the click
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// Helyi dátum, nem toISOString(): az UTC-ben éjfél után még az előző nap lenne.
+function todayIso() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+    .map((n, i) => (i ? String(n).padStart(2, '0') : String(n))).join('-');
+}
+
 /* ---------- feedback ---------- */
 
 function toast(text, undo) {
@@ -123,7 +185,7 @@ function toast(text, undo) {
 
 function showError(err, retryFn) {
   console.error(err);
-  $('error-text').textContent = err?.message || 'Nem sikerült menteni – nincs internet?';
+  $('error-text').textContent = err?.message || 'Nem sikerült menteni.';
   state.retryFn = retryFn || null;
   $('error-retry').hidden = !retryFn;
   $('error-banner').hidden = false;
@@ -190,20 +252,22 @@ function renderStandings(ol, emptyEl) {
     if (s.rank <= 3) li.classList.add(`is-top${s.rank}`);
     li.querySelector('.rank-row__pos').textContent = `${s.rank}.`;
     li.querySelector('.rank-row__name').textContent = s.entrant.name;
-    li.querySelector('.rank-row__peg').textContent = s.entrant.peg ? `${s.entrant.peg}. hely` : '';
-    li.querySelector('.rank-row__count').textContent = `${s.count} hal`;
-    li.querySelector('.rank-row__weight').textContent = `${fmtG(s.total)} g`;
+    li.querySelector('.rank-row__count b').textContent = String(s.count);
+    li.querySelector('.rank-row__max b').textContent = s.biggest ? `${fmtG(s.biggest)} g` : '';
+    li.querySelector('.rank-row__max').hidden = !s.biggest;
+    li.querySelector('.rank-row__num').textContent = fmtG(s.total);
     ol.appendChild(li);
   }
 }
 
-function renderPegs(ul, emptyEl) {
+function renderPegs(ul, emptyEl, editable = false) {
   clearEl(ul);
   const drawn = state.entrants.filter((n) => n.peg != null).sort((a, b) => a.peg - b.peg);
   emptyEl.hidden = drawn.length > 0;
   ul.hidden = drawn.length === 0;
   for (const n of drawn) {
-    const li = fromTemplate('tpl-peg-row');
+    const li = fromTemplate(editable ? 'tpl-peg-row-edit' : 'tpl-peg-row');
+    li.dataset.id = n.id;
     li.querySelector('.peg-row__num').textContent = n.peg;
     li.querySelector('.peg-row__name').textContent = n.name;
     ul.appendChild(li);
@@ -254,7 +318,7 @@ async function loadAdmin() {
 function renderEmptyAdmin() {
   state.competitionId = null; state.competition = null; state.entrants = []; state.catches = [];
   renderAdmin();
-  $('entrant-empty').textContent = 'Előbb hozz létre egy versenyt a fenti + gombbal.';
+  $('entrant-empty').textContent = 'Hozz létre egy versenyt a + gombbal.';
   $('entrant-empty').hidden = false;
 }
 
@@ -269,6 +333,16 @@ function renderCompetitionSelect() {
     sel.appendChild(o);
   }
   if (state.competitionId) sel.value = state.competitionId;
+}
+
+// The registry counts only follow finished competitions, so they are reloaded
+// when one is closed or reopened, not after every entrant or catch.
+async function refreshCounters() {
+  try {
+    state.anglers = await db.listAnglers();
+    state.participation = await db.participationCounts();
+    state.speciesCount = await db.speciesCounts();
+  } catch { /* the next full load picks them up */ }
 }
 
 async function fetchCompetition(id) {
@@ -320,7 +394,7 @@ function renderEntrants() {
   clearEl(ol);
   const hasEntrants = state.entrants.length > 0;
   $('entrant-empty').hidden = hasEntrants;
-  if (hasEntrants) $('entrant-empty').textContent = 'Még nincs nevező – írd be az első nevet lent.';
+  if (hasEntrants) $('entrant-empty').textContent = 'Írd be az első nevet lent.';
   ol.hidden = !hasEntrants;
   state.entrants.forEach((n, i) => {
     const li = fromTemplate('tpl-entrant-row');
@@ -342,7 +416,14 @@ function renderSuggestions() {
   if (!q) { list.hidden = true; return; }
 
   const entered = new Set(state.entrants.map((n) => n.angler_id));
-  const matches = state.anglers
+  // Someone is only remembered once they have a finished competition behind
+  // them; until then the name lives on in this competition's entrant list, not
+  // in the suggestions. Whoever is already entered here stays visible, so the
+  // list can say so instead of silently offering them twice.
+  const known = state.anglers.filter(
+    (a) => (state.participation.get(a.id) || 0) > 0 || entered.has(a.id)
+  );
+  const matches = known
     .filter((a) => wordStartMatch(a.name, raw))
     .sort(
       (a, b) =>
@@ -350,7 +431,8 @@ function renderSuggestions() {
         a.name.localeCompare(b.name, 'hu')
     )
     .slice(0, 8);
-  const hasExact = state.anglers.some((a) => normalize(a.name) === q);
+  // only the visible names count: an unremembered one must still be addable
+  const hasExact = matches.some((a) => normalize(a.name) === q);
 
   const rows = matches.map((a) => ({ angler: a }));
   if (!hasExact) {
@@ -373,7 +455,7 @@ function renderSuggestions() {
         button.disabled = true;
         li.querySelector('.suggest__count').textContent = 'már nevezett';
       } else {
-        li.querySelector('.suggest__count').textContent = times ? `${times} verseny` : 'első versenye';
+        li.querySelector('.suggest__count').textContent = times ? `${times} verseny` : 'új horgász';
         button.addEventListener('click', () => addEntrant(row.angler, row.angler.name));
       }
     }
@@ -403,7 +485,6 @@ async function addEntrant(angler, name) {
     const row = await db.addEntrant(state.competitionId, a.id, a.name);
     const i = state.entrants.findIndex((n) => n.id === tempId);
     if (i >= 0) state.entrants[i] = row;
-    state.participation.set(a.id, (state.participation.get(a.id) || 0) + 1);
     state.pegCount = Math.max(state.pegCount, state.entrants.length);
     renderEntrants();
     renderDraw();
@@ -434,12 +515,6 @@ async function removeEntrant(id) {
 
   try {
     await db.removeEntrant(id);
-    if (row.angler_id) {
-      state.participation.set(row.angler_id, Math.max(0, (state.participation.get(row.angler_id) || 1) - 1));
-    }
-    for (const c of ownCatches) {
-      if (c.species) state.speciesCount.set(c.species, Math.max(0, (state.speciesCount.get(c.species) || 1) - 1));
-    }
     // Undo is offered only if no catches were lost along with the entrant.
     if (ownCatches.length === 0 && row.angler_id) {
       toast(`${row.name} törölve`, () => addEntrant({ id: row.angler_id, name: row.name }, row.name));
@@ -474,7 +549,7 @@ function renderDraw() {
     $('draw-empty').hidden = false;
     $('draw-empty').textContent = 'Előbb vedd fel a nevezőket.';
   } else {
-    $('draw-empty').textContent = 'Minden nevező megvan? Indítsd el a sorsolást.';
+    $('draw-empty').textContent = 'Indítsd el a sorsolást.';
   }
   $('reveal-card').hidden = !inProgress;
   $('draw-progress').hidden = !inProgress;
@@ -491,7 +566,7 @@ function renderDraw() {
 
 function startDraw() {
   if (!state.entrants.length) return;
-  if (state.competition?.draw_done && !confirm('Volt már sorsolás. Biztosan újrasorsolod? A mostani helyek elvesznek.')) return;
+  if (state.competition?.draw_done && !confirm('Újrasorsolod? A mostani helyek elvesznek.')) return;
   const pegs = shuffle(Array.from({ length: state.pegCount }, (_, i) => i + 1));
   const pairs = shuffle(state.entrants.slice()).map((n, i) => ({ entrantId: n.id, name: n.name, peg: pegs[i] }));
   state.draw = { pairs, i: 0 };
@@ -570,6 +645,36 @@ function renderAnglers() {
 
 /* The sheet is rendered in advance and only shown here – this way focus (and the keyboard)
    reaches the weight field still inside the click event, with no await in between. */
+function setCatchSheetMode(editing) {
+  state.editingCatchId = editing?.id ?? null;
+  $('sheet-title').textContent = editing ? 'Fogás módosítása' : 'Fogás rögzítése';
+  $('catch-save').textContent = 'Mentés';
+  $('catch-delete').hidden = !editing;
+  $('catch-cancel-edit').hidden = !editing;
+  $('catch-weight').value = editing ? String(editing.weight_g) : '';
+  state.selectedSpecies = editing?.species || '';
+  $('species-search').value = '';
+  renderSpeciesChips();
+  renderCatchList();
+}
+
+// going back from editing to plain entry, without closing the sheet
+function stopEditingCatch() {
+  setCatchSheetMode(null);
+  const input = $('catch-weight');
+  input.focus();
+  input.select?.();
+}
+
+function startEditingCatch(id) {
+  const c = state.catches.find((x) => x.id === id);
+  if (!c || c._pending) return;
+  setCatchSheetMode(c);
+  const input = $('catch-weight');
+  input.focus();
+  input.select?.();
+}
+
 function openSheet(entrantId) {
   const n = state.entrants.find((x) => x.id === entrantId);
   if (!n) return;
@@ -593,6 +698,52 @@ function closeSheet() {
   $('sheet-backdrop').hidden = true;
   document.body.classList.remove('sheet-open');
   state.sheetEntrantId = null;
+  state.editingCatchId = null;
+  $('catch-delete').hidden = true;
+  $('catch-cancel-edit').hidden = true;
+  $('sheet-title').textContent = 'Fogás rögzítése';
+}
+
+/* ---------- the other two sheets: competition and entrant ---------- */
+
+function openSideSheet(id, backdropId) {
+  $(backdropId).hidden = false;
+  $(id).hidden = false;
+  document.body.classList.add('sheet-open');
+}
+
+function closeSideSheet(id, backdropId) {
+  $(id).hidden = true;
+  $(backdropId).hidden = true;
+  if ($('catch-sheet').hidden) document.body.classList.remove('sheet-open');
+}
+
+function openCompetitionSheet(mode) {
+  const c = state.competition;
+  state.competitionSheetMode = mode;
+  const isNew = mode === 'new';
+  if (!isNew && !c) return;
+  $('competition-sheet-title').textContent = isNew ? 'Új verseny' : 'Verseny módosítása';
+  const localDate = todayIso();
+  $('competition-name').value = isNew ? '' : c.name;
+  $('competition-date').value = isNew ? localDate : (c.held_on || localDate);
+  $('danger-zone').hidden = isNew;
+  $('danger-zone').open = false;
+  $('delete-confirm').value = '';
+  $('competition-delete').disabled = true;
+  $('delete-name').textContent = c ? c.name : '–';
+  openSideSheet('competition-sheet', 'competition-backdrop');
+  $('competition-name').focus();
+}
+
+function openEntrantSheet(entrantId) {
+  const n = state.entrants.find((x) => x.id === entrantId);
+  if (!n || n._pending) return;
+  state.editingEntrantId = entrantId;
+  $('entrant-name').value = n.name;
+  $('entrant-peg').value = n.peg != null ? String(n.peg) : '';
+  openSideSheet('entrant-sheet', 'entrant-backdrop');
+  $('entrant-name').focus();
 }
 
 function speciesOrder() {
@@ -657,10 +808,12 @@ async function saveCatch() {
   const weight = parseGrams($('catch-weight').value);
   if (!Number.isFinite(weight) || weight <= 0) {
     $('catch-weight').focus();
-    toast('Írd be a súlyt kilogrammban, pl. 2,45');
+    toast('Írd be a súlyt grammban, pl. 1250.');
     return;
   }
   const species = state.selectedSpecies || $('species-search').value.trim();
+
+  if (state.editingCatchId) return updateCatch(state.editingCatchId, weight, species);
 
   const tempId = `tmp-${Math.random().toString(36).slice(2)}`;
   const pending = {
@@ -676,7 +829,7 @@ async function saveCatch() {
     const row = await db.addCatch(state.competitionId, entrantId, weight, species);
     const i = state.catches.findIndex((c) => c.id === tempId);
     if (i >= 0) state.catches[i] = row;
-    if (species) state.speciesCount.set(species, (state.speciesCount.get(species) || 0) + 1);
+
     renderAnglers();
     renderResults();
     toast(`Rögzítve: ${n.name} – ${fmtG(weight)} g${species ? ' ' + species : ''}`, () => removeCatch(row.id, true));
@@ -694,6 +847,82 @@ async function saveCatch() {
   }
 }
 
+async function updateCatch(id, weight, species) {
+  const i = state.catches.findIndex((c) => c.id === id);
+  if (i < 0) return;
+  const before = state.catches[i];
+  state.catches[i] = { ...before, weight_g: weight, species };
+  closeSheet();
+  renderAnglers();
+  renderResults();
+  try {
+    const row = await db.updateCatch(id, weight, species);
+    const j = state.catches.findIndex((c) => c.id === id);
+    if (j >= 0) state.catches[j] = row;
+    renderAnglers();
+    renderResults();
+    clearError();
+    toast(`Módosítva: ${fmtG(weight)} g${species ? ' ' + species : ''}`);
+  } catch (e) {
+    const j = state.catches.findIndex((c) => c.id === id);
+    if (j >= 0) state.catches[j] = before;
+    renderAnglers();
+    renderResults();
+    showError(e, null);
+  }
+}
+
+async function saveEntrantEdit() {
+  const id = state.editingEntrantId;
+  const n = state.entrants.find((x) => x.id === id);
+  if (!n) return;
+  const name = $('entrant-name').value.trim().replace(/\s+/g, ' ');
+  const pegText = $('entrant-peg').value.trim();
+  if (!name) { $('entrant-name').focus(); toast('A név nem lehet üres.'); return; }
+  if (pegText && !/^\d{1,3}$/.test(pegText)) { $('entrant-peg').focus(); toast('A hely egy szám legyen.'); return; }
+  const peg = pegText === '' ? null : Number(pegText);
+
+  try {
+    let row = n;
+    if (name !== n.name) row = await db.renameEntrant(id, name);
+    if (peg !== (n.peg ?? null)) row = await db.setPeg(id, peg);
+    const i = state.entrants.findIndex((x) => x.id === id);
+    if (i >= 0) state.entrants[i] = row;
+    state.entrants.sort((a, b) => (a.peg ?? Infinity) - (b.peg ?? Infinity) || a.name.localeCompare(b.name, 'hu'));
+    closeSideSheet('entrant-sheet', 'entrant-backdrop');
+    await refreshCounters();
+    renderAdmin();
+    clearError();
+    toast('Módosítva.');
+  } catch (e) {
+    showError(e, null);
+  }
+}
+
+async function saveCompetitionSheet() {
+  const name = $('competition-name').value.trim();
+  const heldOn = $('competition-date').value;
+  if (!name) { $('competition-name').focus(); toast('Adj nevet a versenynek.'); return; }
+  if (!heldOn) { $('competition-date').focus(); toast('Válassz dátumot.'); return; }
+  try {
+    if (state.competitionSheetMode === 'new') {
+      const c = await db.createCompetition({ name, heldOn });
+      state.competitionId = c.id;
+      if (!state.competitions.some((x) => x.active)) await db.setActive(c.id);
+      closeSideSheet('competition-sheet', 'competition-backdrop');
+      await loadAdmin();
+      setStep('entrants');
+      $('entrant-input').focus();
+    } else {
+      await db.editCompetition(state.competitionId, { name, heldOn });
+      closeSideSheet('competition-sheet', 'competition-backdrop');
+      await loadAdmin();
+      toast('Módosítva.');
+    }
+    clearError();
+  } catch (e) { showError(e, null); }
+}
+
 async function removeCatch(id, silent) {
   const i = state.catches.findIndex((c) => c.id === id);
   if (i < 0) return;
@@ -704,7 +933,7 @@ async function removeCatch(id, silent) {
   if (state.sheetEntrantId) renderCatchList();
   try {
     await db.removeCatch(id);
-    if (row.species) state.speciesCount.set(row.species, Math.max(0, (state.speciesCount.get(row.species) || 1) - 1));
+
     if (!silent) toast(`${fmtG(row.weight_g)} g törölve`);
     clearError();
   } catch (e) {
@@ -795,30 +1024,13 @@ function wireEvents() {
   $('competition-select').addEventListener('change', async (e) => {
     try { await switchCompetition(e.target.value); clearError(); } catch (err) { showError(err, loadAdmin); }
   });
-  $('competition-new').addEventListener('click', async () => {
-    const today = new Date();
-    const y = today.getFullYear();
-    const m = String(today.getMonth() + 1).padStart(2, '0');
-    const d = String(today.getDate()).padStart(2, '0');
-    const fallback = `Verseny ${y}. ${m}. ${d}.`;
-    const name = prompt('A verseny neve:', fallback);
-    if (name === null) return;
-    try {
-      // Helyi dátum, nem toISOString(): az UTC-ben éjfél után még az előző nap lenne.
-      const c = await db.createCompetition({ name: name.trim() || fallback, heldOn: `${y}-${m}-${d}` });
-      state.competitionId = c.id;
-      if (!state.competitions.some((x) => x.active)) await db.setActive(c.id);
-      await loadAdmin();
-      setStep('entrants');
-      $('entrant-input').focus();
-    } catch (e) { showError(e, null); }
-  });
+  $('competition-new').addEventListener('click', () => openCompetitionSheet('new'));
   $('competition-active').addEventListener('change', async (e) => {
     if (!state.competitionId) return;
     if (!e.target.checked) {
       // It cannot be switched off: one of the competitions has to be active.
       e.target.checked = true;
-      toast('Válaszd ki inkább a másik versenyt, és ott kapcsold be.');
+      toast('Kapcsold be a másik versenynél.');
       return;
     }
     e.target.disabled = true;
@@ -838,22 +1050,61 @@ function wireEvents() {
     }
   });
   $('competition-close').addEventListener('click', async () => {
-    if (!confirm('Lezárod a versenyt? Utána már nem lehet fogást rögzíteni.')) return;
+    if (!confirm('Lezárod a versenyt? Utána nem lehet fogást rögzíteni.')) return;
     try {
       await db.closeCompetition(state.competitionId);
       await fetchCompetition(state.competitionId);
+      await refreshCounters();
       renderAdmin();
       clearError();
       toast('A verseny lezárva.');
     } catch (e) { showError(e, null); }
   });
+  $('competition-export').addEventListener('click', async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      const raw = await db.exportEverything();
+      downloadJson(buildExport(raw), `horgaszverseny-${todayIso()}.json`);
+      clearError();
+      toast('Adatok mentve.');
+    } catch (err) { showError(err, null); } finally { button.disabled = false; }
+  });
+
+  // the delete button only wakes up once the competition's name is typed out
+  $('delete-confirm').addEventListener('input', (e) => {
+    const typed = e.target.value.trim().toLowerCase();
+    const name = (state.competition?.name ?? '').trim().toLowerCase();
+    $('competition-delete').disabled = !name || typed !== name;
+  });
+
+  $('competition-delete').addEventListener('click', async (e) => {
+    const c = state.competition;
+    if (!c) return;
+    if (!confirm(`Véglegesen törlöd: „${c.name}”?\n\nNem vonható vissza.`)) return;
+    e.target.disabled = true;
+    try {
+      await db.deleteCompetition(c.id);
+      state.competitionId = null;
+      closeSideSheet('competition-sheet', 'competition-backdrop');
+      await loadAdmin();
+      setStep('entrants');
+      clearError();
+      toast(`„${c.name}” törölve.`);
+    } catch (err) {
+      e.target.disabled = false;
+      showError(err, null);
+    }
+  });
+
   $('competition-reopen').addEventListener('click', async () => {
     try {
       await db.reopenCompetition(state.competitionId);
       await fetchCompetition(state.competitionId);
+      await refreshCounters();
       renderAdmin();
       clearError();
-      toast('A verseny újra nyitva – rögzíthetsz fogást.');
+      toast('A verseny újra nyitva.');
     } catch (e) { showError(e, null); }
   });
 
@@ -875,9 +1126,29 @@ function wireEvents() {
     else addEntrant(null, nameInput.value);
   });
   $('entrant-list').addEventListener('click', (e) => {
-    const button = e.target.closest('[data-act="remove"]');
-    if (button) removeEntrant(button.closest('.entrant-row').dataset.id);
+    const button = e.target.closest('[data-act="edit"]');
+    if (button) openEntrantSheet(button.closest('.entrant-row').dataset.id);
   });
+  $('draw-result').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-act="edit"]');
+    if (button) openEntrantSheet(button.closest('.peg-row').dataset.id);
+  });
+
+  // entrant sheet
+  $('entrant-sheet-close').addEventListener('click', () => closeSideSheet('entrant-sheet', 'entrant-backdrop'));
+  $('entrant-backdrop').addEventListener('click', () => closeSideSheet('entrant-sheet', 'entrant-backdrop'));
+  $('entrant-edit-form').addEventListener('submit', (e) => { e.preventDefault(); saveEntrantEdit(); });
+  $('entrant-delete').addEventListener('click', () => {
+    const id = state.editingEntrantId;
+    closeSideSheet('entrant-sheet', 'entrant-backdrop');
+    if (id) removeEntrant(id);
+  });
+
+  // competition sheet
+  $('competition-edit').addEventListener('click', () => openCompetitionSheet('edit'));
+  $('competition-sheet-close').addEventListener('click', () => closeSideSheet('competition-sheet', 'competition-backdrop'));
+  $('competition-backdrop').addEventListener('click', () => closeSideSheet('competition-sheet', 'competition-backdrop'));
+  $('competition-form').addEventListener('submit', (e) => { e.preventDefault(); saveCompetitionSheet(); });
 
   // peg draw
   $('pegs-minus').addEventListener('click', () => {
@@ -910,11 +1181,20 @@ function wireEvents() {
     $('catch-weight').focus();
   });
   $('catch-list').addEventListener('click', (e) => {
-    const button = e.target.closest('[data-act="remove"]');
-    if (button) removeCatch(button.closest('.catch-row').dataset.id);
+    const button = e.target.closest('[data-act="edit"]');
+    if (button) startEditingCatch(button.closest('.catch-row').dataset.id);
+  });
+  $('catch-cancel-edit').addEventListener('click', stopEditingCatch);
+  $('catch-delete').addEventListener('click', () => {
+    const id = state.editingCatchId;
+    closeSheet();
+    if (id) removeCatch(id);
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('catch-sheet').hidden) closeSheet();
+    if (e.key !== 'Escape') return;
+    if (!$('catch-sheet').hidden) closeSheet();
+    else if (!$('entrant-sheet').hidden) closeSideSheet('entrant-sheet', 'entrant-backdrop');
+    else if (!$('competition-sheet').hidden) closeSideSheet('competition-sheet', 'competition-backdrop');
   });
 
   // error banner
