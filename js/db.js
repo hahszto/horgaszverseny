@@ -30,6 +30,13 @@ function requiredName(name) {
 // Takes grams (what the UI works in) and returns kilograms (what the column
 // stores). numeric(6,3) holds at most 999.999 kg, i.e. 999 999 g, and three
 // decimals are exactly one gram, so nothing is lost either way.
+// one weighing may hold several fish; the weight belongs to the whole catch
+function validPieces(value) {
+  const n = Math.round(Number(value ?? 1));
+  if (!(n > 0 && n < 1000)) throw new Error('A halak száma 1 és 999 között legyen.');
+  return n;
+}
+
 function validWeight(grams) {
   const g = Math.round(Number(grams));
   if (!(g > 0 && g < 1000000)) throw new Error('A súly 1 és 999 999 gramm között legyen.');
@@ -77,6 +84,7 @@ const toCatch = (c) => ({
   entrant_id: c.entrant_id,
   // grams, as a whole number, so sums never drift
   weight_g: Math.round(Number(c.weight_kg) * 1000),
+  pieces: Math.max(1, Math.round(Number(c.pieces) || 1)),
   species: c.species ?? null,
   recorded_at: c.recorded_at,
 });
@@ -97,6 +105,7 @@ const toCatchRow = (c) => ({
   competition_id: c.competition_id,
   entrant_id: c.entrant_id,
   weight_g: Math.round(Number(c.weight_kg) * 1000),
+  pieces: Math.max(1, Math.round(Number(c.pieces) || 1)),
   species: c.species ?? null,
   recorded_at: c.recorded_at,
 });
@@ -203,6 +212,13 @@ const eq = (value) => `eq.${encodeURIComponent(value)}`;
 
 // Insert with a client-side id: if the network retry sends it twice,
 // the second one creates no duplicate, we get the already existing row back instead.
+/* The `pieces` column arrived after the app went live. If the database has not
+   had supabase.sql run on it yet, writing it fails; rather than lose the catch
+   we save it without and it counts as one fish. Can be dropped once every
+   database has the column. */
+const missingPieces = (e) => e?.code === 'PGRST204' || /pieces/i.test(String(e?.message ?? e));
+const withoutPieces = ({ pieces, ...rest }) => rest;
+
 async function insert(table, row) {
   const full = { id: newId(), ...row };
   const [created] = await request(`${table}?on_conflict=id`, {
@@ -390,13 +406,21 @@ function supabaseBackend() {
 
     listCatches,
 
-    async addCatch(competitionId, entrantId, grams, speciesName) {
-      const row = await insert('catch', {
+    async addCatch(competitionId, entrantId, grams, speciesName, pieces) {
+      const body = {
         competition_id: competitionId,
         entrant_id: entrantId,
         weight_kg: validWeight(grams),
+        pieces: validPieces(pieces),
         species: String(speciesName ?? '').trim() || null,
-      });
+      };
+      let row;
+      try {
+        row = await insert('catch', body);
+      } catch (e) {
+        if (!missingPieces(e)) throw e;
+        row = await insert('catch', withoutPieces(body));
+      }
       resetCounters();
       return toCatch(row);
     },
@@ -420,14 +444,20 @@ function supabaseBackend() {
       resetCounters();
     },
 
-    async updateCatch(id, grams, speciesName) {
-      const rows = await request(`catch?id=${eq(id)}`, {
-        method: 'PATCH',
-        body: {
-          weight_kg: validWeight(grams),
-          species: String(speciesName ?? '').trim() || null,
-        },
-      });
+    async updateCatch(id, grams, speciesName, pieces) {
+      const body = {
+        weight_kg: validWeight(grams),
+        pieces: validPieces(pieces),
+        species: String(speciesName ?? '').trim() || null,
+      };
+      const patch = (b) => request(`catch?id=${eq(id)}`, { method: 'PATCH', body: b });
+      let rows;
+      try {
+        rows = await patch(body);
+      } catch (e) {
+        if (!missingPieces(e)) throw e;
+        rows = await patch(withoutPieces(body));
+      }
       if (!rows?.length) throw new Error('A fogás nem található.');
       resetCounters();
       return toCatch(rows[0]);
@@ -686,8 +716,9 @@ function demoBackend() {
       return catchesOf(read(), competitionId);
     },
 
-    async addCatch(competitionId, entrantId, grams, speciesName) {
+    async addCatch(competitionId, entrantId, grams, speciesName, pieces) {
       const weight = validWeight(grams);
+      const count = validPieces(pieces);
       const data = read();
       if (!data.entrant.some((e) => e.id === entrantId && e.competition_id === competitionId)) {
         throw new Error('A nevező nem található.');
@@ -697,6 +728,7 @@ function demoBackend() {
         competition_id: competitionId,
         entrant_id: entrantId,
         weight_kg: weight,
+        pieces: count,
         species: String(speciesName ?? '').trim() || null,
         recorded_at: new Date().toISOString(),
       };
@@ -715,10 +747,11 @@ function demoBackend() {
       resetCounters();
     },
 
-    async updateCatch(id, grams, speciesName) {
+    async updateCatch(id, grams, speciesName, pieces) {
       const data = read();
       const row = findById(data.catch, id, 'A fogás nem található.');
       row.weight_kg = validWeight(grams);
+      row.pieces = validPieces(pieces);
       row.species = String(speciesName ?? '').trim() || null;
       save(data);
       resetCounters();

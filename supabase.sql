@@ -42,9 +42,17 @@ create table if not exists catch (
   competition_id uuid not null references competition(id) on delete cascade,
   entrant_id uuid not null references entrant(id) on delete cascade,
   weight_kg numeric(6,3) not null check (weight_kg > 0),
+  -- egy mérés több halat is jelenthet; a súly az egész fogásé
+  pieces int not null default 1 check (pieces > 0 and pieces < 1000),
   species text,
   recorded_at timestamptz not null default now()
 );
+
+-- Már létező adatbázishoz: a fenti create table nem módosít, ezért külön is.
+alter table catch add column if not exists pieces int not null default 1;
+do $$ begin
+  alter table catch add constraint catch_pieces_chk check (pieces > 0 and pieces < 1000);
+exception when duplicate_object then null; end $$;
 
 create index if not exists entrant_competition_idx on entrant (competition_id);
 create index if not exists catch_competition_idx on catch (competition_id);

@@ -1204,7 +1204,7 @@ svg { flex: none; }
 .catch-row {
   display: grid;
   /* wide enough for a five-digit gram value, e.g. "12 500 g" */
-  grid-template-columns: 94px minmax(0, 1fr) auto var(--tap);
+  grid-template-columns: 94px minmax(0, 1fr) auto auto var(--tap);
   align-items: center;
   column-gap: 10px;
   min-height: 60px;
@@ -1214,6 +1214,18 @@ svg { flex: none; }
 .catch-row__weight { font-weight: 700; white-space: nowrap; }
 .catch-row__species { min-width: 0; overflow-wrap: anywhere; }
 .catch-row__time { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
+
+/* only shown when one weighing held more than one fish */
+.catch-row__pieces {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.catch-row__pieces[hidden] { display: none; }
+
+/* the piece stepper sits inside the sheet, so it needs no card shadow */
+.stepper--pieces { box-shadow: none; }
 
 /* ============ 14. Feedback ============ */
 

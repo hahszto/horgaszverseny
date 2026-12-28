@@ -31,6 +31,7 @@ const state = {
   draw: null,            // { pairs: [{entrantId, name, peg}], i }
   sheetEntrantId: null,  // whose catch sheet is open
   selectedSpecies: '',
+  catchPieces: 1,        // how many fish the weighing being entered holds
   retryFn: null,         // called by the error banner's "Újra" button
   refreshTimer: null,
 };
@@ -87,7 +88,7 @@ function standings() {
     const s = rows.get(c.entrant_id);
     if (!s) continue;
     const w = Number(c.weight_g) || 0;
-    s.count += 1;
+    s.count += Math.max(1, Number(c.pieces) || 1);
     s.total += w;
     if (w > s.biggest) s.biggest = w;
   }
@@ -109,7 +110,11 @@ function standings() {
 
 const totalWeight = () => state.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0);
 
-// the heaviest single fish of the whole competition
+// how many fish were caught in all: one weighing may hold several
+const fishCount = () =>
+  state.catches.reduce((a, c) => a + Math.max(1, Number(c.pieces) || 1), 0);
+
+// the heaviest single weighing of the whole competition
 const biggestCatch = () => state.catches.reduce((m, c) => Math.max(m, Number(c.weight_g) || 0), 0);
 const biggestHtml = () => {
   const g = biggestCatch();
@@ -132,6 +137,7 @@ function buildExport(raw) {
       competitions: raw.competitions.length,
       entrants: raw.entrants.length,
       catches: raw.catches.length,
+      fish: raw.catches.reduce((a, c) => a + Math.max(1, Number(c.pieces) || 1), 0),
       total_weight_g: raw.catches.reduce((a, c) => a + (Number(c.weight_g) || 0), 0),
     },
     competitions: raw.competitions.map((c) => {
@@ -147,6 +153,7 @@ function buildExport(raw) {
         catches: rows.map((x) => ({
           entrant: names.get(x.entrant_id) ?? null,
           weight_g: x.weight_g,
+          pieces: Math.max(1, Number(x.pieces) || 1),
           species: x.species,
           recorded_at: x.recorded_at,
         })),
@@ -244,7 +251,7 @@ function renderPublic() {
     $('pub-count').textContent = `${state.entrants.length} nevező`;
   }
   $('pub-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
-  $('pub-fish').textContent = `${state.catches.length} db`;
+  $('pub-fish').textContent = `${fishCount()} db`;
   $('pub-biggest').innerHTML = biggestHtml();
   renderStandings($('pub-rank'), $('pub-rank-empty'));
   renderPegs($('pub-pegs'), $('pub-pegs-empty'));
@@ -699,10 +706,17 @@ function closeSheet() {
 }
 
 /* the form on top: editing is the same form with the values already in it */
+function setPieces(n) {
+  state.catchPieces = Math.min(999, Math.max(1, Math.round(n) || 1));
+  $('catch-pieces').textContent = String(state.catchPieces);
+  $('pieces-minus').disabled = state.catchPieces <= 1;
+}
+
 function openCatchForm(editing) {
   const n = state.entrants.find((x) => x.id === state.sheetEntrantId);
   if (!n) return;
   state.editingCatchId = editing?.id ?? null;
+  setPieces(editing?.pieces ?? 1);
   $('sheet-title').textContent = editing ? 'Fogás módosítása' : 'Új fogás';
   $('catch-who').textContent = n.name;
   $('catch-delete').hidden = !editing;
@@ -821,6 +835,10 @@ function renderCatchList() {
     if (c._pending) li.classList.add('is-pending');
     li.querySelector('.catch-row__weight').textContent = `${fmtG(c.weight_g)} g`;
     li.querySelector('.catch-row__species').textContent = c.species || '—';
+    const pieces = Math.max(1, Number(c.pieces) || 1);
+    const piecesEl = li.querySelector('.catch-row__pieces');
+    piecesEl.textContent = pieces > 1 ? `${pieces} db` : '';
+    piecesEl.hidden = pieces === 1;
     const time = li.querySelector('.catch-row__time');
     time.textContent = formatTime(c.recorded_at);
     time.dateTime = c.recorded_at || '';
@@ -839,12 +857,13 @@ async function saveCatch() {
     return;
   }
   const species = state.selectedSpecies || $('species-search').value.trim();
+  const pieces = state.catchPieces || 1;
 
-  if (state.editingCatchId) return updateCatch(state.editingCatchId, weight, species);
+  if (state.editingCatchId) return updateCatch(state.editingCatchId, weight, species, pieces);
 
   const tempId = `tmp-${Math.random().toString(36).slice(2)}`;
   const pending = {
-    id: tempId, entrant_id: entrantId, weight_g: weight, species,
+    id: tempId, entrant_id: entrantId, weight_g: weight, species, pieces,
     recorded_at: new Date().toISOString(), _pending: true,
   };
   state.catches.push(pending);
@@ -854,14 +873,15 @@ async function saveCatch() {
   renderResults();
 
   try {
-    const row = await db.addCatch(state.competitionId, entrantId, weight, species);
+    const row = await db.addCatch(state.competitionId, entrantId, weight, species, pieces);
     const i = state.catches.findIndex((c) => c.id === tempId);
     if (i >= 0) state.catches[i] = row;
 
     if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
-    toast(`Rögzítve: ${n.name} – ${fmtG(weight)} g${species ? ' ' + species : ''}`, () => removeCatch(row.id, true));
+    const what = `${fmtG(weight)} g${pieces > 1 ? ` (${pieces} db)` : ''}${species ? ' ' + species : ''}`;
+    toast(`Rögzítve: ${n.name} – ${what}`, () => removeCatch(row.id, true));
     clearError();
   } catch (e) {
     state.catches = state.catches.filter((c) => c.id !== tempId);
@@ -871,30 +891,31 @@ async function saveCatch() {
     showError(e, () => {
       state.sheetEntrantId = entrantId;
       state.selectedSpecies = species;
+      setPieces(pieces);
       $('catch-weight').value = String(weight);
       return saveCatch();
     });
   }
 }
 
-async function updateCatch(id, weight, species) {
+async function updateCatch(id, weight, species, pieces) {
   const i = state.catches.findIndex((c) => c.id === id);
   if (i < 0) return;
   const before = state.catches[i];
-  state.catches[i] = { ...before, weight_g: weight, species };
+  state.catches[i] = { ...before, weight_g: weight, species, pieces };
   closeCatchForm();
   renderAnglerSheet();
   renderAnglers();
   renderResults();
   try {
-    const row = await db.updateCatch(id, weight, species);
+    const row = await db.updateCatch(id, weight, species, pieces);
     const j = state.catches.findIndex((c) => c.id === id);
     if (j >= 0) state.catches[j] = row;
     if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
     clearError();
-    toast(`Módosítva: ${fmtG(weight)} g${species ? ' ' + species : ''}`);
+    toast(`Módosítva: ${fmtG(weight)} g${pieces > 1 ? ` (${pieces} db)` : ''}${species ? ' ' + species : ''}`);
   } catch (e) {
     const j = state.catches.findIndex((c) => c.id === id);
     if (j >= 0) state.catches[j] = before;
@@ -994,7 +1015,7 @@ function renderResults() {
   $('podium').hidden = list.length === 0;
   renderStandings($('adm-rank'), $('adm-rank-empty'));
   $('adm-total').innerHTML = `${fmtG(totalWeight())} <span class="unit">g</span>`;
-  $('adm-fish').textContent = `${state.catches.length} db`;
+  $('adm-fish').textContent = `${fishCount()} db`;
   $('adm-biggest').innerHTML = biggestHtml();
 }
 
@@ -1219,6 +1240,8 @@ function wireEvents() {
     if (button) startEditingCatch(button.closest('.catch-row').dataset.id);
   });
   $('catch-new').addEventListener('click', () => openCatchForm(null));
+  $('pieces-minus').addEventListener('click', () => setPieces(state.catchPieces - 1));
+  $('pieces-plus').addEventListener('click', () => setPieces(state.catchPieces + 1));
   $('catch-sheet-close').addEventListener('click', closeCatchForm);
   $('catch-backdrop').addEventListener('click', closeCatchForm);
   $('catch-delete').addEventListener('click', () => {

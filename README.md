@@ -14,7 +14,9 @@ Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://hahszto.github.io/ho
 
 1. **Nevezők** – írd be a neveket. A korábbi versenyzőket gépelés közben felajánlja: azokat, akik már voltak egy **lezárt** versenyen. (Ugyanígy a halfajok sorrendje is csak a lezárt versenyek fogásaiból jön, így egy félbehagyott próbálkozás nem rondít bele a listákba.)
 2. **Sorsolás** – állítsd be a helyek számát, indítsd el a sorsolást, és a „Következő” gombbal fedd fel egyenként a helyeket.
-3. **Fogások** – koppints a horgászra: megnyílik a lapja az eddigi fogásaival, a legnagyobbal a tetején. „Új fogás”, súly grammban (pl. `1250`), halfaj, „Mentés”. A lap nyitva marad, így egymás után több hal is rögzíthető.
+3. **Fogások** – koppints a horgászra: megnyílik a lapja az eddigi fogásaival, a legnagyobbal a tetején. „Új fogás”, súly grammban (pl. `1250`), halak száma (ha egyszerre többet mértek), halfaj, „Mentés”. A lap nyitva marad, így egymás után több fogás is rögzíthető.
+   Egy fogás több halat is jelenthet: a súly az egész mérésé, a darabszám pedig azt mondja meg, hány hal volt benne. A halfajt nem kötelező megadni.
+   Az „Összfogás” melletti **Halak** a darabszámok összege, a **Legnagyobb** pedig a legnehezebb *mérés* – nem feltétlenül egyetlen hal, ha többet mértek egyszerre.
 4. **Eredmény** – dobogó, teljes sorrend és összfogás. A végén „Verseny lezárása”.
    Ha mégis maradt egy fogás, a lezárt versenyen a „Lezárás visszavonása” gombbal újra kinyitható, és utána ugyanúgy lehet rögzíteni.
 
@@ -58,6 +60,8 @@ Az oldal felvehető a kezdőképernyőre („Hozzáadás a kezdőképernyőhöz�
 
 6. Commitold és pushold a `main` ágra (`https://github.com/hahszto/horgaszverseny`).
 7. Csak az első alkalommal: a GitHub repóban **Settings** → **Pages** → **Source: Deploy from a branch** → **main**, **/ (root)** → **Save**. Egy-két perc múlva az oldal elérhető.
+
+**Frissítés meglévő adatbázison.** Ha az adatbázis már megvan, és új verzió jött ki, futtasd le újra a `supabase.sql`-t ugyanitt. A szkript nem bántja a meglévő adatokat: a táblákat csak akkor hozza létre, ha még nincsenek, az új oszlopokat pedig hozzáteszi. A 2026. decemberi verzió a `catch` táblába tesz egy `pieces` oszlopot (egy mérésben hány hal volt, alapértelmezés 1) – e nélkül az új fogás mentése hibára fut.
 
 **Régi séma átállítása:** a `migrate-to-english.sql` egyszeri migráció, csak annak kell, aki a korábbi, magyar táblaneveket használó sémát már lefuttatta (`horgasz`, `verseny`, `nevezo`, `fogas` → `angler`, `competition`, `entrant`, `catch`). Új projekthez elég a `supabase.sql`.
 
