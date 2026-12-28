@@ -4,13 +4,13 @@
 
 Egyesületi horgászverseny lebonyolítása telefonról: nevezők felvitele, helysorsolás, fogások rögzítése, végeredmény és összfogás. Egyetlen szervező használja a telefonján, mindenki más egy csak olvasható, élő eredményoldalt lát. Statikus GitHub Pages oldal (HTML, CSS, JavaScript, build nélkül), az adatok egy ingyenes Supabase adatbázisban vannak.
 
-Cím: <https://tillaczel.github.io/horgaszverseny/>
+Cím: <https://hahszto.github.io/horgaszverseny/>
 
 ## Hogyan használd
 
 ### Szervező
 
-Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://tillaczel.github.io/horgaszverseny/#/szervezo>), és írd be a `js/config.js`-ben megadott szervezői kódot. A kódot egy telefonon elég egyszer megadni. Hozz létre egy versenyt, és legyen bekapcsolva az „Ez az aktív verseny” kapcsoló. Utána négy lépés:
+Nyisd meg az oldalt a `#/szervezo` végződéssel (<https://hahszto.github.io/horgaszverseny/#/szervezo>), és írd be a `js/config.js`-ben megadott szervezői kódot. A kódot egy telefonon elég egyszer megadni. Hozz létre egy versenyt, és legyen bekapcsolva az „Ez az aktív verseny” kapcsoló. Utána négy lépés:
 
 1. **Nevezők** – írd be a neveket. A korábbi versenyzőket gépelés közben felajánlja.
 2. **Sorsolás** – állítsd be a helyek számát, indítsd el a sorsolást, és a „Következő” gombbal fedd fel egyenként a helyeket.
@@ -43,7 +43,7 @@ Az oldal felvehető a kezdőképernyőre („Hozzáadás a kezdőképernyőhöz�
    export const ORGANIZER_PIN = '4821'; // saját kód, ne maradjon 1234
    ```
 
-6. Commitold és pushold a `main` ágra (`https://github.com/tillaczel/horgaszverseny`).
+6. Commitold és pushold a `main` ágra (`https://github.com/hahszto/horgaszverseny`).
 7. Csak az első alkalommal: a GitHub repóban **Settings** → **Pages** → **Source: Deploy from a branch** → **main**, **/ (root)** → **Save**. Egy-két perc múlva az oldal elérhető.
 
 **Régi séma átállítása:** a `migrate-to-english.sql` egyszeri migráció, csak annak kell, aki a korábbi, magyar táblaneveket használó sémát már lefuttatta (`horgasz`, `verseny`, `nevezo`, `fogas` → `angler`, `competition`, `entrant`, `catch`). Új projekthez elég a `supabase.sql`.
