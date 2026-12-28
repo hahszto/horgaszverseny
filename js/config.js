@@ -10,8 +10,13 @@ export const SUPABASE_URL = 'https://gpnnwxlcyhlpdoetjbdq.supabase.co';
 // Both are public by design and safe to keep in the repo.
 export const SUPABASE_ANON_KEY = 'sb_publishable_uRhjvCkCdLR1JkczZrYk5A_GqWppi0u';
 
-// Organizer PIN. Not security, just a lock so anglers cannot edit by accident.
-export const ORGANIZER_PIN = '1234';
+// Organizer PIN, stored only as a salted PBKDF2-SHA256 hash, so the code
+// cannot be read out of the page source. To change it, run
+//   node tools/pin-hash.mjs <new pin>
+// and paste the three lines it prints over the three below.
+export const ORGANIZER_PIN_SALT = 'Z48d4JGeK9F5OT/WXV03Qw==';
+export const ORGANIZER_PIN_HASH = '5TIXab9LhCUEfxtWrDykiFjDKG1eXvT4QnPCbC5Gi3A=';
+export const ORGANIZER_PIN_ITERATIONS = 600000;
 
 // Public page auto-refresh interval, in seconds.
 export const AUTO_REFRESH_SEC = 20;

@@ -40,8 +40,15 @@ Az oldal felvehető a kezdőképernyőre („Hozzáadás a kezdőképernyőhöz�
    ```js
    export const SUPABASE_URL = 'https://abcdefghijkl.supabase.co';
    export const SUPABASE_ANON_KEY = 'sb_publishable_...';
-   export const ORGANIZER_PIN = '4821'; // saját kód, ne maradjon 1234
    ```
+
+   **A szervezői kód** nem magában a fájlban van, hanem csak egy sózott hash-e, így az oldal forráskódjából nem olvasható ki. Új kódhoz futtasd:
+
+   ```sh
+   node tools/pin-hash.mjs 12345
+   ```
+
+   és a kiírt három sort másold be a `js/config.js`-be a meglévő három helyére.
 
 6. Commitold és pushold a `main` ágra (`https://github.com/hahszto/horgaszverseny`).
 7. Csak az első alkalommal: a GitHub repóban **Settings** → **Pages** → **Source: Deploy from a branch** → **main**, **/ (root)** → **Save**. Egy-két perc múlva az oldal elérhető.
@@ -68,7 +75,9 @@ Ha a `js/config.js` már ki van töltve, a helyi példány is az éles adatbázi
 
 ## Biztonság, őszintén
 
-A kulcs nyilvános repóban van, és az RLS szabályok névtelen írást is engednek. **Aki elolvassa az oldal forráskódját, az olvashatja, módosíthatja és törölheti a teljes adatbázist.** A PIN nem biztonsági védelem, csak azt akadályozza meg, hogy egy nem műszaki egyesületi tag véletlenül belenyúljon az adatokba. A nevek és az eredmények nyilvánosak.
+A kulcs nyilvános repóban van, és az RLS szabályok névtelen írást is engednek. **Aki elolvassa az oldal forráskódját, az olvashatja, módosíthatja és törölheti a teljes adatbázist** – a szervezői kód ismerete nélkül is. A nevek és az eredmények nyilvánosak.
+
+A szervezői kód csak sózott PBKDF2-SHA256 hash-ként szerepel a fájlokban, tehát a forráskódból nem lehet kiolvasni. Ettől még nem titok: az ellenőrzés a böngészőben fut, így elég idővel és szándékkal végig lehet próbálni az összes kódot. Arra jó, amire való: hogy egy egyesületi tag ne nyúljon bele véletlenül az adatokba.
 
 Ez tudatos döntés egy kis tétű egyesületi versenynél. Ne tárolj benne a neveken kívül személyes adatot, és a fontos végeredményt jegyezd fel máshol is.
 

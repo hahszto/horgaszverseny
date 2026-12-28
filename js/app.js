@@ -2,12 +2,14 @@
    Public view: #/   ·   Organizer view: #/szervezo
    Data is served by db.js (Supabase or demo). */
 
-import { ORGANIZER_PIN, AUTO_REFRESH_SEC } from './config.js';
+import { AUTO_REFRESH_SEC } from './config.js';
+import { verifyPin } from './pin.js';
 import { db, DEMO } from './db.js';
 import { SPECIES, normalize, wordStartMatch } from './species.js';
 
 const $ = (id) => document.getElementById(id);
-const PIN_KEY = 'horgaszverseny.pin.ok';
+// bumping this suffix logs every phone out, so a new code actually takes effect
+const PIN_KEY = 'horgaszverseny.pin.ok.v2';
 
 const state = {
   view: 'public',
@@ -750,14 +752,40 @@ function wireEvents() {
   $('pub-refresh').addEventListener('click', enterPublic);
 
   // sign-in
+  let pinBusy = false;
   $('pin-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const ok = $('pin-input').value.trim() === String(ORGANIZER_PIN);
+    // checking the hash takes a moment; a second submit meanwhile would clear
+    // the field under the first one
+    if (pinBusy) return;
+    pinBusy = true;
+
+    const button = e.target.querySelector('button[type=submit]');
+    const input = $('pin-input');
+    const label = button.textContent;
+    const typed = input.value;
+    button.disabled = true;
+    input.disabled = true;
+    button.textContent = 'Ellenőrzés…';
+
+    let ok = false;
+    let message = 'Hibás kód.';
+    try {
+      ok = await verifyPin(typed);
+    } catch (err) {
+      message = err.message;
+    }
+
+    button.disabled = false;
+    input.disabled = false;
+    button.textContent = label;
+    pinBusy = false;
+    $('pin-error').textContent = message;
     $('pin-error').hidden = ok;
-    if (!ok) { $('pin-input').value = ''; $('pin-input').focus(); return; }
+    input.value = '';
+    if (!ok) { input.focus(); return; }
     state.unlocked = true;
     try { localStorage.setItem(PIN_KEY, '1'); } catch { /* private mode */ }
-    $('pin-input').value = '';
     await enterAdmin();
   });
 
