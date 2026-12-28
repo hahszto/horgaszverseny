@@ -1,8 +1,9 @@
-// Magyarországi édesvízi halfajok és az ékezetfüggetlen keresés segédfüggvényei.
+// Hungarian freshwater fish species, plus accent-insensitive search helpers.
+// The species names themselves are user-facing, so they stay in Hungarian.
 
-// A sorrend számít: a leggyakrabban fogott fajok állnak elöl, mert ez adja a
-// gombok kezdeti sorrendjét, amíg nincs használati statisztika.
-export const FAJOK = [
+// Order matters: the most commonly caught species come first, because this is
+// the initial chip order until all-time usage counts exist.
+export const SPECIES = [
   'ponty',
   'tükörponty',
   'pikkelyes ponty',
@@ -95,8 +96,8 @@ export const FAJOK = [
   'egyéb',
 ];
 
-// Kisbetűsít, leszedi az ékezeteket, és rendbe teszi a szóközöket.
-// Az NFD felbontás az ő és ű betűket is alapbetűre + ékezetjelre bontja.
+// Lowercases, strips accents and tidies whitespace.
+// NFD decomposition also splits ő and ű into base letter + combining mark.
 //   normalize('Süllő')          -> 'sullo'
 //   normalize('SÜLLŐ')          -> 'sullo'
 //   normalize('  Tűz   Őr ')    -> 'tuz or'
@@ -109,17 +110,17 @@ export function normalize(str) {
     .trim();
 }
 
-// Igaz, ha a haystack valamelyik szava a needle-lel kezdődik. Halfajokra és
-// horgászok nevére is használható. A kötőjel és az írásjel is szóhatár,
-// a többszavas keresés egymást követő szavakra illeszkedik.
-// Üres keresőkifejezésre mindig igaz (ilyenkor a teljes lista látszik).
-//   szoKezdoEgyezes('Kiss Béla', 'be')        -> true
-//   szoKezdoEgyezes('Kiss Béla', 'iss')       -> false
-//   szoKezdoEgyezes('Kiss Béla', 'kiss bé')   -> true
-//   szoKezdoEgyezes('Petényi-márna', 'mar')   -> true
-export function szoKezdoEgyezes(haystack, needle) {
-  const szavakra = (s) => normalize(normalize(s).replace(/[-.,;:()/]/g, ' '));
-  const keresett = szavakra(needle);
-  if (!keresett) return true;
-  return ` ${szavakra(haystack)}`.includes(` ${keresett}`);
+// True if any word in haystack starts with needle. Used for both species and
+// angler names. Hyphens and punctuation count as word breaks; a multi-word
+// query matches consecutive words. An empty query always matches, so the
+// full list shows.
+//   wordStartMatch('Kiss Béla', 'be')        -> true
+//   wordStartMatch('Kiss Béla', 'iss')       -> false
+//   wordStartMatch('Kiss Béla', 'kiss bé')   -> true
+//   wordStartMatch('Petényi-márna', 'mar')   -> true
+export function wordStartMatch(haystack, needle) {
+  const words = (s) => normalize(normalize(s).replace(/[-.,;:()/]/g, ' '));
+  const query = words(needle);
+  if (!query) return true;
+  return ` ${words(haystack)}`.includes(` ${query}`);
 }

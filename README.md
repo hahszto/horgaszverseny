@@ -34,16 +34,18 @@ Az oldal felvehető a kezdőképernyőre („Hozzáadás a kezdőképernyőhöz�
    - **Project URL**: a projekt tetején lévő **Connect** gombbal. Ilyen alakú: `https://abcdefghijkl.supabase.co`.
    - **Kulcs**: **Project Settings** → **API Keys**. A **Publishable key** (`sb_publishable_...`) kell. A régi **anon public** kulcs a **Legacy anon, service_role API keys** fülön van; ez is használható, de a Supabase 2027 elején kivezeti.
    - A **secret** és a **service_role** kulcsot soha ne másold a kódba.
-5. Töltsd ki a `js/config.js` fájlt:
+5. Töltsd ki a `js/config.js` fájlt. Figyelem: a `SUPABASE_URL` az **API URL** legyen (`https://<project-ref>.supabase.co`, **Project Settings** → **API** / **Data API**), **ne** a vezérlőpult címe (`https://supabase.com/dashboard/project/...`), mert azzal az alkalmazás nem működik.
 
    ```js
    export const SUPABASE_URL = 'https://abcdefghijkl.supabase.co';
    export const SUPABASE_ANON_KEY = 'sb_publishable_...';
-   export const SZERVEZO_PIN = '4821'; // saját kód, ne maradjon 1234
+   export const ORGANIZER_PIN = '4821'; // saját kód, ne maradjon 1234
    ```
 
 6. Commitold és pushold a `main` ágra (`https://github.com/tillaczel/horgaszverseny`).
 7. Csak az első alkalommal: a GitHub repóban **Settings** → **Pages** → **Source: Deploy from a branch** → **main**, **/ (root)** → **Save**. Egy-két perc múlva az oldal elérhető.
+
+**Régi séma átállítása:** a `migrate-to-english.sql` egyszeri migráció, csak annak kell, aki a korábbi, magyar táblaneveket használó sémát már lefuttatta (`horgasz`, `verseny`, `nevezo`, `fogas` → `angler`, `competition`, `entrant`, `catch`). Új projekthez elég a `supabase.sql`.
 
 **Ingyenes csomag:** a Supabase az egy hétig nem használt ingyenes projektet szünetelteti. Verseny előtt pár nappal nyisd meg az oldalt; ha nem tölt be, a Supabase felületén indítsd újra a projektet (**Restore project**).
 
@@ -86,7 +88,8 @@ A `supabase.sql` újrafuttatása visszaállítja a megengedő szabályokat, ezé
 | `css/styles.css` | Komponensek stílusai |
 | `js/config.js` | Beállítások; beüzemeléskor csak ezt kell szerkeszteni |
 | `js/db.js` | Adatelérés: Supabase vagy demó (localStorage) |
-| `js/fajok.js` | Halfajlista |
+| `js/species.js` | Halfajlista |
 | `js/app.js` | Az alkalmazás logikája |
 | `supabase.sql` | Adatbázis-séma és jogosultságok |
+| `migrate-to-english.sql` | Egyszeri migráció a régi, magyar nevű sémáról |
 | `manifest.webmanifest`, `icons/` | Kezdőképernyőre telepítés adatai és ikonok |

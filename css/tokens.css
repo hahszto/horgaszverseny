@@ -1,40 +1,40 @@
-/* Horgászverseny – "Nádas" stílus.
-   Design tokenek és alap-stílusok. A komponensek a styles.css-ben vannak.
-   Világos paletta alapból; sötét a rendszerbeállítás vagy [data-theme] szerint. */
+/* Horgászverseny – "Nádas" style.
+   Design tokens and base styles. The components are in styles.css.
+   Light palette by default; dark follows the system setting or [data-theme]. */
 
 :root {
-  /* felületek */
+  /* surfaces */
   --bg: #eff3f0;
   --surface: #ffffff;
   --surface-2: #e4efe7;
   --line: #dce5df;
   --line-soft: #e8eeea;
 
-  /* szöveg */
+  /* text */
   --ink: #152521;
   --muted: #5d7268;
   --faint: #93a79d;
   --on-accent: #ffffff;
 
-  /* kiemelés */
+  /* accent */
   --accent: #2f6b4f;
   --accent-strong: #1f4a36;
   --accent-bar: #86b79a;
 
-  /* jelzések (nem a kiemelés színe) */
+  /* status signals (not the accent colour) */
   --ok: #2f6b4f;
   --warn: #8a5a0b;
   --danger: #a32318;
   --danger-soft: #fbe9e7;
 
-  /* forma */
+  /* shape */
   --r-sm: 10px;
   --r-md: 14px;
   --r-pill: 999px;
   --shadow-card: 0 1px 2px rgba(21, 37, 33, 0.06);
   --shadow-sheet: 0 -8px 32px rgba(21, 37, 33, 0.18);
 
-  /* típus */
+  /* type */
   --font: 'Work Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --fs-display: 28px;
   --fs-total: 36px;
@@ -43,7 +43,7 @@
   --fs-meta: 13px;
   --fs-label: 14px;
 
-  /* méretek */
+  /* sizes */
   --tap: 48px;
   --tap-lg: 56px;
   --gap: 10px;
@@ -125,7 +125,7 @@ button, input, select, textarea {
   font-variant-numeric: inherit;
 }
 
-/* 16px alatt az iOS ráközelít a mezőre */
+/* below 16px iOS zooms in on the field */
 input, select, textarea { font-size: max(16px, 1rem); }
 
 :focus-visible {

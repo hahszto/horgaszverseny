@@ -1,19 +1,17 @@
-// Az EGYETLEN fájl, amit a Supabase-projekt elkészítése után ki kell tölteni.
-// Lásd a README.md "Beüzemelés" fejezetét.
+// The only file you fill in after creating the Supabase project.
+// See the "Beüzemelés" section of README.md.
 
-// A Supabase projekt URL-je, pl. "https://abcdefghijkl.supabase.co"
-// Ha üresen hagyod, az app DEMO módban indul: minden adat a böngészőben marad.
-export const SUPABASE_URL = '';
+// Supabase project API URL, e.g. "https://abcdefghijkl.supabase.co".
+// NOT the dashboard URL. Leave empty to run in demo mode (localStorage only).
+export const SUPABASE_URL = 'https://gpnnwxlcyhlpdoetjbdq.supabase.co';
 
-// A projekt nyilvános API-kulcsa: Project Settings -> API Keys alatt a
-// "Publishable key" (sb_publishable_... kezdetű). Régebbi projektnél ugyanez
-// a Project Settings -> API alatti "anon public" kulcs. Mindkettő nyilvános,
-// szabad a repóban tartani.
-export const SUPABASE_ANON_KEY = '';
+// Public API key: Project Settings -> API Keys -> "Publishable key"
+// (sb_publishable_...). On older projects: the "anon public" key.
+// Both are public by design and safe to keep in the repo.
+export const SUPABASE_ANON_KEY = 'sb_publishable_uRhjvCkCdLR1JkczZrYk5A_GqWppi0u';
 
-// Szervezői kód. Ez nem biztonsági védelem, csak azért van,
-// hogy a versenyzők véletlenül se írjanak bele az adatokba.
-export const SZERVEZO_PIN = '1234';
+// Organizer PIN. Not security, just a lock so anglers cannot edit by accident.
+export const ORGANIZER_PIN = '1234';
 
-// A nyilvános oldal ennyi másodpercenként frissül magától.
+// Public page auto-refresh interval, in seconds.
 export const AUTO_REFRESH_SEC = 20;

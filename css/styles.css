@@ -1,29 +1,28 @@
-/* Horgászverseny – "Nádas" komponensstílusok.
-   Telefonra tervezve (390×844), a színek/formák a tokens.css-ből jönnek.
+/* Horgászverseny – "Nádas" component styles.
+   Designed for phones (390×844); colours and shapes come from tokens.css.
 
-   TARTALOM
-    1. Alapok és elrendezés
-    2. Gombok, ikongombok
-    3. Űrlapelemek (mező, select, kapcsoló)
-    4. Címkék, chipek, apró szövegek
-    5. Nyilvános fejléc, összesítő kártya, fülek, lábléc
-    6. Belépőkapu (PIN)
-    7. Szervezői fejléc és panelek
-    8. Nevezők listája
-    9. Sorsolás: léptető, felfedő kártya, helyek
-   10. Fogások: horgászkártyák
-   11. Eredmény: dobogó, rangsor
-   12. Alsó sávok: beviteli sáv, javaslatlista, lépésválasztó
-   13. Fogásrögzítő lap
-   14. Visszajelzések: toast, hibasáv, betöltő
-   15. Állapotok
-   16. Széles képernyő
-*/
+   CONTENTS
+    1. Base and layout
+    2. Buttons, icon buttons
+    3. Form elements (field, select, switch)
+    4. Labels, chips, small text
+    5. Public header, total card, tabs, footer
+    6. Entry gate (PIN)
+    7. Organizer header and panels
+    8. Entrant list
+    9. Draw: stepper, reveal card, pegs
+   10. Catches: angler cards
+   11. Results: podium, ranking
+   12. Bottom bars: input bar, suggestion list, step switcher
+   13. Catch recording sheet
+   14. Feedback: toast, error banner, loader
+   15. States
+   16. Wide screens */
 
-/* ============ 1. Alapok és elrendezés ============ */
+/* ============ 1. Base and layout ============ */
 
 :root {
-  /* segédváltozók (nem tokenek) */
+  /* helper variables (not tokens) */
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --column: 480px;
@@ -58,14 +57,14 @@ svg { flex: none; }
   min-width: 0;
 }
 
-/* üres lista ne hagyjon keretet vagy rést maga után */
+/* an empty list must not leave a border or a gap behind */
 .rank-list:empty,
 .peg-list:empty,
 .entrant-list:empty,
 .angler-list:empty,
 .catch-list:empty { display: none; }
 
-/* ============ 2. Gombok ============ */
+/* ============ 2. Buttons ============ */
 
 .btn {
   display: inline-flex;
@@ -102,7 +101,7 @@ svg { flex: none; }
 
 .btn:disabled { opacity: 0.5; }
 
-/* ikongomb: 48×48 érintési felület, vonalas ikon */
+/* icon button: 48×48 touch target, line icon */
 .icon-btn {
   display: inline-flex;
   flex: none;
@@ -134,7 +133,7 @@ svg { flex: none; }
 .icon-btn--danger:active:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
 .icon-btn:disabled { opacity: 0.4; }
 
-/* ============ 3. Űrlapelemek ============ */
+/* ============ 3. Form elements ============ */
 
 .field {
   display: flex;
@@ -178,7 +177,7 @@ svg { flex: none; }
 
 .input--search { flex: none; background-color: var(--bg); }
 
-/* saját legördülő-nyíl, két színátmenetből */
+/* custom dropdown arrow, made of two gradients */
 .select {
   appearance: none;
   -webkit-appearance: none;
@@ -193,7 +192,7 @@ svg { flex: none; }
   text-overflow: ellipsis;
 }
 
-/* kapcsoló: a teljes címke koppintható */
+/* switch: the whole label is tappable */
 .switch {
   display: flex;
   align-items: center;
@@ -237,7 +236,7 @@ svg { flex: none; }
 .switch:active input { filter: brightness(0.92); }
 .switch__text { font-size: var(--fs-label); font-weight: 500; }
 
-/* ============ 4. Címkék, chipek, apró szövegek ============ */
+/* ============ 4. Labels, chips, small text ============ */
 
 .chip {
   display: inline-flex;
@@ -272,7 +271,7 @@ svg { flex: none; }
 .note { color: var(--muted); font-size: var(--fs-label); text-align: center; }
 .error-text { color: var(--danger); font-size: var(--fs-label); font-weight: 600; }
 
-/* ============ 5. Nyilvános nézet ============ */
+/* ============ 5. Public view ============ */
 
 .pub-head {
   display: flex;
@@ -291,7 +290,7 @@ svg { flex: none; }
   overflow-wrap: anywhere;
 }
 
-/* összfogás kártya */
+/* total catch card */
 .total-card {
   display: flex;
   flex-wrap: wrap;
@@ -323,10 +322,10 @@ svg { flex: none; }
   white-space: nowrap;
 }
 
-/* záró összesítő az eredmény alján: akcentussal elválasztva */
+/* closing summary at the bottom of the results: set apart with the accent colour */
 .total-card--closing { border-color: var(--accent); background: var(--surface-2); }
 
-/* fülek */
+/* tabs */
 .tabs {
   display: grid;
   grid-auto-flow: column;
@@ -363,12 +362,12 @@ svg { flex: none; }
   align-items: center;
   justify-content: space-between;
   gap: var(--gap);
-  margin-top: auto; /* rövid tartalomnál is az alján */
+  margin-top: auto; /* stays at the bottom even when the content is short */
 }
 
 .pub-foot__time { color: var(--muted); font-size: var(--fs-meta); }
 
-/* ============ 6. Belépőkapu ============ */
+/* ============ 6. Entry gate ============ */
 
 .gate {
   display: flex;
@@ -392,10 +391,10 @@ svg { flex: none; }
   padding-inline: 12px;
 }
 
-/* ============ 7. Szervezői fejléc és panelek ============ */
+/* ============ 7. Organizer header and panels ============ */
 
 .adm {
-  /* a rögzített alsó sávok helye: lépésválasztó + beviteli sáv */
+  /* room for the fixed bottom bars: step switcher + input bar */
   --bottom-space: calc(var(--tabbar-h) + var(--composer-h) + var(--safe-b));
   display: flex;
   flex-direction: column;
@@ -417,9 +416,9 @@ svg { flex: none; }
 
 .panel--step { padding-bottom: calc(var(--bottom-space) + var(--pad)); }
 
-/* ============ 8. Nevezők listája ============ */
+/* ============ 8. Entrant list ============ */
 
-/* közös "lista-kártya": egy keret, hajszálvonal a sorok között */
+/* shared "list card": one frame, hairline between the rows */
 .entrant-list,
 .rank-list,
 .peg-list,
@@ -469,7 +468,7 @@ svg { flex: none; }
 .entrant-row__meta { grid-area: meta; color: var(--muted); font-size: var(--fs-meta); }
 .entrant-row .icon-btn { grid-area: remove; }
 
-/* ============ 9. Sorsolás ============ */
+/* ============ 9. Draw ============ */
 
 .stepper {
   display: flex;
@@ -526,7 +525,7 @@ svg { flex: none; }
   overflow-wrap: anywhere;
 }
 
-/* csak a méret változik, a kártya végig látható */
+/* only the size changes, the card is visible throughout */
 @keyframes reveal-in {
   from { transform: scale(0.9); }
   to { transform: scale(1); }
@@ -558,7 +557,7 @@ svg { flex: none; }
 .peg-row__num { width: 40px; height: 40px; }
 .peg-row__name { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 
-/* a sorsolás gombja a lépésválasztó fölött marad görgetéskor is */
+/* the draw button stays above the step switcher even while scrolling */
 .actionbar {
   position: sticky;
   bottom: calc(var(--tabbar-h) + var(--safe-b));
@@ -572,7 +571,7 @@ svg { flex: none; }
 
 .actionbar:not(:has(.btn:not([hidden]))) { display: none; }
 
-/* ============ 10. Fogások: horgászkártyák ============ */
+/* ============ 10. Catches: angler cards ============ */
 
 .angler-list { display: flex; flex-direction: column; gap: 12px; }
 .angler-item { display: flex; min-width: 0; }
@@ -607,7 +606,7 @@ svg { flex: none; }
   white-space: nowrap;
 }
 
-/* a súly arányát mutató sáv; a kitöltés szélességét a JS adja */
+/* bar showing the share of the weight; the fill width is set by the JS */
 .bar {
   grid-column: 1 / -1;
   display: block;
@@ -632,7 +631,7 @@ svg { flex: none; }
 .angler-card.is-leader .angler-card__weight { color: var(--accent); }
 .angler-card.is-leader .bar__fill { background: var(--accent); }
 
-/* ============ 11. Eredmény: dobogó, rangsor ============ */
+/* ============ 11. Results: podium, ranking ============ */
 
 .podium {
   display: grid;
@@ -675,9 +674,9 @@ svg { flex: none; }
 .podium__weight { font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
 .podium__col--1 .podium__weight { font-size: var(--fs-title); }
 
-/* ötoszlopos sor: helyezés, név, hely, darab, súly */
-/* Két soros: fent helyezés + név + súly, alatta a hely és a darabszám.
-   Így a hosszú nevek sem csonkolódnak 390 px-en. */
+/* five-column row: position, name, peg, count, weight */
+/* Two rows: position + name + weight on top, peg and count below.
+   This way long names are not truncated even at 390 px. */
 .rank-row {
   display: grid;
   grid-template-columns: 28px auto auto minmax(0, 1fr) auto;
@@ -709,11 +708,11 @@ svg { flex: none; }
 .rank-row__count { color: var(--muted); font-size: var(--fs-meta); text-align: left; }
 .rank-row__weight { font-weight: 700; text-align: right; font-size: 18px; }
 
-/* az első helyezett (a lista mindig sorrendben van) */
+/* first place (the list is always in order) */
 .rank-row:first-child .rank-row__pos,
 .rank-row:first-child .rank-row__weight { color: var(--accent); font-weight: 700; }
 
-/* ============ 12. Alsó sávok ============ */
+/* ============ 12. Bottom bars ============ */
 
 .tabbar {
   position: fixed;
@@ -780,7 +779,7 @@ svg { flex: none; }
 .composer__row .input { flex: 1; background-color: var(--bg); }
 .composer__row .btn { flex: none; }
 
-/* névjavaslatok: a beviteli sor fölött, legfeljebb kb. 5 sor */
+/* name suggestions: above the input row, at most about 5 rows */
 .suggest-list {
   max-height: min(calc(5 * var(--tap) + 4px), 40vh);
   overflow-y: auto;
@@ -811,7 +810,7 @@ svg { flex: none; }
 .suggest__name { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .suggest__count { flex: none; color: var(--muted); font-size: var(--fs-meta); }
 
-/* már nevezett személy (a jelzés a soron vagy a gombon is lehet) */
+/* already entered person (the marker may be on the row or on the button) */
 .suggest.is-disabled .suggest__btn,
 .suggest__btn.is-disabled,
 .suggest__btn:disabled { color: var(--muted); cursor: default; }
@@ -819,7 +818,7 @@ svg { flex: none; }
 .suggest__btn.is-disabled .suggest__name,
 .suggest__btn:disabled .suggest__name { font-weight: 400; }
 
-/* ============ 13. Fogásrögzítő lap ============ */
+/* ============ 13. Catch recording sheet ============ */
 
 .sheet-backdrop {
   position: fixed;
@@ -847,11 +846,11 @@ svg { flex: none; }
   border-radius: var(--r-md) var(--r-md) 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-sheet);
-  /* a [hidden] levételekor az animáció újraindul, a nyugalmi állapot látható */
+  /* the animation restarts when [hidden] is removed, the resting state is visible */
   animation: sheet-in 200ms ease-out;
 }
 
-/* a flex-oszlop ne nyomja össze a gyerekeket, inkább görgessen */
+/* the flex column must not squash the children, it should scroll instead */
 .sheet > * { flex-shrink: 0; }
 
 @keyframes sheet-in {
@@ -885,7 +884,7 @@ svg { flex: none; }
 
 .sheet__form { display: flex; flex-direction: column; gap: 14px; }
 
-/* súlymező: a képernyő legnagyobb beviteli eleme */
+/* weight field: the largest input on the screen */
 .weight-row {
   display: flex;
   align-items: center;
@@ -910,7 +909,7 @@ svg { flex: none; }
   font-weight: 600;
 }
 
-/* halfajok: törő rács, saját görgetéssel, hogy a Mentés látszódjon */
+/* species: wrapping grid with its own scrolling, so that the Save button stays visible */
 .chip-grid {
   display: flex;
   flex-wrap: wrap;
@@ -921,7 +920,7 @@ svg { flex: none; }
   min-height: calc(var(--tap) + 8px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px; /* helyet hagy a fókuszgyűrűnek */
+  padding: 4px; /* leaves room for the focus ring */
 }
 
 .chip-select {
@@ -969,9 +968,9 @@ svg { flex: none; }
 .catch-row__species { min-width: 0; overflow-wrap: anywhere; }
 .catch-row__time { color: var(--muted); font-size: var(--fs-meta); white-space: nowrap; }
 
-/* ============ 14. Visszajelzések ============ */
+/* ============ 14. Feedback ============ */
 
-/* a toast a rögzített sávok fölött ül; a konténer nem fog el koppintást */
+/* the toast sits above the fixed bars; the container does not catch taps */
 .toast-area {
   position: fixed;
   right: 0;
@@ -1049,7 +1048,7 @@ svg { flex: none; }
 .banner .btn { flex: none; }
 .banner--error .btn { border-color: var(--danger); color: var(--danger); }
 
-/* szervezői nézetben a sávok fölé kerülnek */
+/* in the organizer view they move above the bars */
 body:has(#view-admin:not([hidden]) #admin-ui:not([hidden])) :is(.toast-area, .banner) {
   bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px);
 }
@@ -1058,10 +1057,10 @@ body:has(#view-admin:not([hidden]) #admin-ui:not([hidden]) .composer:not([hidden
   bottom: calc(var(--tabbar-h) + var(--composer-h) + var(--safe-b) + 12px);
 }
 
-/* ha a hibasáv is látszik, a toast fölé csúszik */
+/* if the error banner is also showing, the toast slides above it */
 body:has(#error-banner:not([hidden])) .toast-area { transform: translateY(-88px); }
 
-/* nyitott lapnál felülre, hogy ne takarja a Mentés gombot */
+/* when the sheet is open, move to the top so the Save button is not covered */
 body:has(#catch-sheet:not([hidden])) .toast-area {
   top: calc(var(--safe-t) + 12px);
   bottom: auto;
@@ -1091,18 +1090,18 @@ body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-are
   font-weight: 500;
 }
 
-/* ============ 15. Állapotok ============ */
+/* ============ 15. States ============ */
 
-/* folyamatban lévő mentés: halványabb, de látható */
+/* save in progress: dimmer, but visible */
 .btn.is-saving,
 .icon-btn.is-saving { opacity: 0.6; pointer-events: none; }
 
-/* optimista mentés: csak átlátszóság, nincs elmozdulás */
+/* optimistic save: opacity only, no movement */
 .is-pending { opacity: 0.6; }
 
-/* ============ 16. Széles képernyő ============ */
+/* ============ 16. Wide screens ============ */
 
-/* laptopon is telefonos alkalmazás: középre zárt, keskeny oszlop */
+/* a phone app on laptops too: centred, narrow column */
 @media (min-width: 720px) {
   .view { max-width: var(--column); }
 

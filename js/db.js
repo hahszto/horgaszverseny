@@ -1,114 +1,114 @@
-// Adatréteg: Supabase (PostgREST) vagy, ha nincs beállítva, demó mód a böngészőben.
-// A DOM-hoz nem nyúl, hibát csak dob (magyar üzenettel).
+// Data layer: Supabase (PostgREST) or, if it is not configured, a demo mode in the browser.
+// Never touches the DOM, only throws errors (with a Hungarian message).
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-const ALAP_URL = SUPABASE_URL.trim().replace(/\/+$/, '');
+const BASE_URL = SUPABASE_URL.trim().replace(/\/+$/, '');
 
-export const DEMO = ALAP_URL === '';
+export const DEMO = BASE_URL === '';
 
-/* ---------- közös segédek ---------- */
+/* ---------- shared helpers ---------- */
 
-// crypto.randomUUID csak biztonságos környezetben van (pl. LAN-os http-n nincs)
-function ujId() {
+// crypto.randomUUID only exists in a secure context (e.g. not over plain http on a LAN)
+function newId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const b = crypto.getRandomValues(new Uint8Array(16));
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-const kulcsNev = (nev) => String(nev ?? '').trim().toLowerCase();
+const nameKey = (name) => String(name ?? '').trim().toLowerCase();
 
-function kotelezoNev(nev) {
-  const t = String(nev ?? '').trim();
+function requiredName(name) {
+  const t = String(name ?? '').trim();
   if (!t) throw new Error('A név nem lehet üres.');
   return t;
 }
 
-function ervenyesSuly(sulyKg) {
-  const s = Math.round(Number(sulyKg) * 1000) / 1000;
-  // a numeric(6,3) oszlopba legfeljebb 999,999 fér
-  if (!(s > 0 && s < 1000)) throw new Error('A súly 0 és 1000 kg között legyen.');
-  return s;
+function validWeight(weightKg) {
+  const w = Math.round(Number(weightKg) * 1000) / 1000;
+  // the numeric(6,3) column holds at most 999.999
+  if (!(w > 0 && w < 1000)) throw new Error('A súly 0 és 1000 kg között legyen.');
+  return w;
 }
 
-const versenyObj = (v) => ({
-  id: v.id,
-  nev: v.nev,
-  datum: v.datum,
-  helyek_szama: v.helyek_szama,
-  sorsolas_kesz: v.sorsolas_kesz,
-  lezarva: v.lezarva,
-  aktiv: v.aktiv,
+const toCompetition = (c) => ({
+  id: c.id,
+  name: c.name,
+  held_on: c.held_on,
+  peg_count: c.peg_count,
+  draw_done: c.draw_done,
+  closed: c.closed,
+  active: c.active,
 });
 
-const horgaszObj = (h) => ({ id: h.id, nev: h.nev });
+const toAngler = (a) => ({ id: a.id, name: a.name });
 
-const nevezoObj = (n) => ({
-  id: n.id,
-  verseny_id: n.verseny_id,
-  horgasz_id: n.horgasz_id,
-  nev: n.nev,
-  hely: n.hely ?? null,
+const toEntrant = (e) => ({
+  id: e.id,
+  competition_id: e.competition_id,
+  angler_id: e.angler_id,
+  name: e.name,
+  peg: e.peg ?? null,
 });
 
-// a numeric típus szövegként is jöhet, ezért mindig számmá alakítjuk
-const fogasObj = (f) => ({
-  id: f.id,
-  nevezo_id: f.nevezo_id,
-  suly_kg: Number(f.suly_kg),
-  faj: f.faj ?? null,
-  rogzitve: f.rogzitve,
+// the numeric type may arrive as a string, so always convert it to a number
+const toCatch = (c) => ({
+  id: c.id,
+  entrant_id: c.entrant_id,
+  weight_kg: Number(c.weight_kg),
+  species: c.species ?? null,
+  recorded_at: c.recorded_at,
 });
 
-// hely szerint (sorsolatlanok a végén), majd név szerint
-const nevezoSorrend = (a, b) =>
-  (a.hely ?? Infinity) - (b.hely ?? Infinity) || a.nev.localeCompare(b.nev, 'hu') || 0;
+// by peg (undrawn ones last), then by name
+const entrantOrder = (a, b) =>
+  (a.peg ?? Infinity) - (b.peg ?? Infinity) || a.name.localeCompare(b.name, 'hu') || 0;
 
-/* ---------- számlálók gyorsítótára ---------- */
+/* ---------- counter cache ---------- */
 
-// Elsőre betölti, utána memóriából szolgál ki; írás után helyben módosítjuk.
-function szamlalo(betolt) {
-  let igeret = null;
+// Loads on first use, then serves from memory; after a write we adjust it in place.
+function counter(load) {
+  let promise = null;
 
-  const terkep = () => {
-    if (!igeret) {
-      igeret = betolt().then((kulcsok) => {
+  const getMap = () => {
+    if (!promise) {
+      promise = load().then((keys) => {
         const m = new Map();
-        for (const k of kulcsok) if (k) m.set(k, (m.get(k) ?? 0) + 1);
+        for (const k of keys) if (k) m.set(k, (m.get(k) ?? 0) + 1);
         return m;
       });
-      // sikertelen betöltés ne ragadjon be
-      igeret.catch(() => { igeret = null; });
+      // a failed load must not stay cached
+      promise.catch(() => { promise = null; });
     }
-    return igeret;
+    return promise;
   };
 
   return {
-    betoltve: () => igeret !== null,
-    async olvas() {
-      return new Map(await terkep()); // másolat, a hívó ne módosíthassa
+    isLoaded: () => promise !== null,
+    async read() {
+      return new Map(await getMap()); // a copy, so the caller cannot modify ours
     },
-    async leptet(kulcs, delta) {
-      if (!igeret || !kulcs) return; // még nincs betöltve: a lekérdezés úgyis friss lesz
+    async adjust(key, delta) {
+      if (!promise || !key) return; // not loaded yet: the query will be fresh anyway
       try {
-        const m = await igeret;
-        const uj = (m.get(kulcs) ?? 0) + delta;
-        if (uj > 0) m.set(kulcs, uj);
-        else m.delete(kulcs);
-      } catch { /* a következő olvasás újratölti */ }
+        const m = await promise;
+        const next = (m.get(key) ?? 0) + delta;
+        if (next > 0) m.set(key, next);
+        else m.delete(key);
+      } catch { /* the next read reloads it */ }
     },
-    urit() { igeret = null; },
+    reset() { promise = null; },
   };
 }
 
-/* ---------- Supabase háttér ---------- */
+/* ---------- Supabase backend ---------- */
 
-const varj = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Minden hálózati forgalom ezen megy át.
+// All network traffic goes through here.
 async function request(path, { method = 'GET', body, prefer } = {}) {
   const headers = {
     apikey: SUPABASE_ANON_KEY,
@@ -117,439 +117,439 @@ async function request(path, { method = 'GET', body, prefer } = {}) {
   };
   if (method !== 'GET') headers.Prefer = prefer ?? 'return=representation';
 
-  const probal = async () => {
-    const res = await fetch(`${ALAP_URL}/rest/v1/${path}`, {
+  const attempt = async () => {
+    const res = await fetch(`${BASE_URL}/rest/v1/${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: 'no-store',
     });
-    return { res, szoveg: await res.text() };
+    return { res, text: await res.text() };
   };
 
-  let valasz;
+  let response;
   try {
     try {
-      valasz = await probal();
+      response = await attempt();
     } catch (e) {
       if (!(e instanceof TypeError)) throw e;
-      await varj(200);
-      valasz = await probal();
+      await sleep(200);
+      response = await attempt();
     }
   } catch (e) {
     throw new Error('Nincs kapcsolat a szerverrel. Ellenőrizd az internetet.', { cause: e });
   }
 
-  const { res, szoveg } = valasz;
-  let adat = null;
+  const { res, text } = response;
+  let data = null;
   try {
-    adat = szoveg ? JSON.parse(szoveg) : null;
+    data = text ? JSON.parse(text) : null;
   } catch {
     if (res.ok) throw new Error('Érvénytelen válasz érkezett a szerverről.');
   }
 
   if (!res.ok) {
-    const reszlet = [adat?.message, adat?.hint].filter(Boolean).join(' – ');
-    const hiba = new Error(`A szerver hibát jelzett (${res.status})${reszlet ? `: ${reszlet}` : ''}`);
-    hiba.status = res.status;
-    hiba.code = adat?.code;
-    throw hiba;
+    const detail = [data?.message, data?.hint].filter(Boolean).join(' – ');
+    const error = new Error(`A szerver hibát jelzett (${res.status})${detail ? `: ${detail}` : ''}`);
+    error.status = res.status;
+    error.code = data?.code;
+    throw error;
   }
-  return adat;
+  return data;
 }
 
-// A PostgREST egyszerre legfeljebb 1000 sort ad, ezért lapozunk.
-async function mindenSor(path) {
-  const LAP = 1000;
-  const sorok = [];
-  for (let offset = 0; ; offset += LAP) {
-    const lap = await request(`${path}&limit=${LAP}&offset=${offset}`);
-    sorok.push(...lap);
-    if (lap.length < LAP) return sorok;
+// PostgREST returns at most 1000 rows at a time, so we page through them.
+async function allRows(path) {
+  const PAGE = 1000;
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE) {
+    const page = await request(`${path}&limit=${PAGE}&offset=${offset}`);
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
   }
 }
 
-const eq = (ertek) => `eq.${encodeURIComponent(ertek)}`;
+const eq = (value) => `eq.${encodeURIComponent(value)}`;
 
-// Beszúrás kliensoldali azonosítóval: ha a hálózati újrapróbálás kétszer küldi el,
-// a második nem hoz létre másolatot, hanem a már meglévő sort kapjuk vissza.
-async function beszur(tabla, sor) {
-  const teljes = { id: ujId(), ...sor };
-  const [uj] = await request(`${tabla}?on_conflict=id`, {
+// Insert with a client-side id: if the network retry sends it twice,
+// the second one creates no duplicate, we get the already existing row back instead.
+async function insert(table, row) {
+  const full = { id: newId(), ...row };
+  const [created] = await request(`${table}?on_conflict=id`, {
     method: 'POST',
-    body: teljes,
+    body: full,
     prefer: 'return=representation,resolution=ignore-duplicates',
   });
-  if (uj) return uj;
-  const [meglevo] = await request(`${tabla}?select=*&id=${eq(teljes.id)}`);
-  if (!meglevo) throw new Error('A mentés nem sikerült.');
-  return meglevo;
+  if (created) return created;
+  const [existing] = await request(`${table}?select=*&id=${eq(full.id)}`);
+  if (!existing) throw new Error('A mentés nem sikerült.');
+  return existing;
 }
 
-async function versenytModosit(id, mezok) {
-  const sorok = await request(`verseny?id=${eq(id)}`, { method: 'PATCH', body: mezok });
-  if (!sorok?.length) throw new Error('A verseny nem található, a módosítás nem mentődött el.');
+async function updateCompetition(id, fields) {
+  const rows = await request(`competition?id=${eq(id)}`, { method: 'PATCH', body: fields });
+  if (!rows?.length) throw new Error('A verseny nem található, a módosítás nem mentődött el.');
 }
 
-function supabaseHatter() {
-  const reszvetel = szamlalo(async () =>
-    (await mindenSor('nevezo?select=horgasz_id&order=id')).map((s) => s.horgasz_id));
-  const fajok = szamlalo(async () =>
-    (await mindenSor('fogas?select=faj&order=id')).map((s) => s.faj));
+function supabaseBackend() {
+  const participation = counter(async () =>
+    (await allRows('entrant?select=angler_id&order=id')).map((r) => r.angler_id));
+  const species = counter(async () =>
+    (await allRows('catch?select=species&order=id')).map((r) => r.species));
 
-  const listHorgaszok = async () =>
-    (await mindenSor('horgasz?select=id,nev&order=nev,id')).map(horgaszObj);
+  const listAnglers = async () =>
+    (await allRows('angler?select=id,name&order=name,id')).map(toAngler);
 
-  const listNevezok = async (versenyId) =>
-    (await mindenSor(`nevezo?select=*&verseny_id=${eq(versenyId)}&order=id`))
-      .map(nevezoObj)
-      .sort(nevezoSorrend);
+  const listEntrants = async (competitionId) =>
+    (await allRows(`entrant?select=*&competition_id=${eq(competitionId)}&order=id`))
+      .map(toEntrant)
+      .sort(entrantOrder);
 
-  const listFogasok = async (versenyId) =>
-    (await mindenSor(`fogas?select=*&verseny_id=${eq(versenyId)}&order=rogzitve.desc,id`))
-      .map(fogasObj);
+  const listCatches = async (competitionId) =>
+    (await allRows(`catch?select=*&competition_id=${eq(competitionId)}&order=recorded_at.desc,id`))
+      .map(toCatch);
 
   return {
-    async listVersenyek() {
-      return (await mindenSor('verseny?select=*&order=datum.desc,letrehozva.desc,id')).map(versenyObj);
+    async listCompetitions() {
+      return (await allRows('competition?select=*&order=held_on.desc,created_at.desc,id')).map(toCompetition);
     },
 
-    async getAktivVerseny() {
-      const [v] = await request('verseny?select=*&aktiv=is.true&limit=1');
-      return v ? versenyObj(v) : null;
+    async getActiveCompetition() {
+      const [c] = await request('competition?select=*&active=is.true&limit=1');
+      return c ? toCompetition(c) : null;
     },
 
-    async createVerseny({ nev, datum }) {
-      const sor = { nev: kotelezoNev(nev) };
-      if (datum) sor.datum = datum; // üresen az adatbázis alapértéke (mai nap) érvényes
-      return versenyObj(await beszur('verseny', sor));
+    async createCompetition({ name, heldOn }) {
+      const row = { name: requiredName(name) };
+      if (heldOn) row.held_on = heldOn; // if empty, the database default (today) applies
+      return toCompetition(await insert('competition', row));
     },
 
-    async setAktiv(id) {
-      // előbb törölni kell a régit, különben az egyedi index elutasítja az újat
-      await request(`verseny?aktiv=is.true&id=neq.${encodeURIComponent(id)}`, {
+    async setActive(id) {
+      // the old one has to be cleared first, otherwise the unique index rejects the new one
+      await request(`competition?active=is.true&id=neq.${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        body: { aktiv: false },
+        body: { active: false },
       });
-      await versenytModosit(id, { aktiv: true });
+      await updateCompetition(id, { active: true });
     },
 
-    async setHelyekSzama(id, n) {
-      await versenytModosit(id, { helyek_szama: n });
+    async setPegCount(id, n) {
+      await updateCompetition(id, { peg_count: n });
     },
 
-    async closeVerseny(id) {
-      await versenytModosit(id, { lezarva: true });
+    async closeCompetition(id) {
+      await updateCompetition(id, { closed: true });
     },
 
-    listHorgaszok,
+    listAnglers,
 
-    async createHorgasz(nev) {
-      const tiszta = kotelezoNev(nev);
+    async createAngler(name) {
+      const clean = requiredName(name);
       try {
-        return horgaszObj(await beszur('horgasz', { nev: tiszta }));
+        return toAngler(await insert('angler', { name: clean }));
       } catch (e) {
         if (e.status !== 409 && e.code !== '23505') throw e;
-        // kliensoldali egyeztetés: az ilike mintában a * és % nem védhető megbízhatóan
-        const meglevo = (await listHorgaszok()).find((h) => kulcsNev(h.nev) === kulcsNev(tiszta));
-        if (!meglevo) throw e;
-        return meglevo;
+        // matched on the client: * and % cannot be reliably escaped in an ilike pattern
+        const existing = (await listAnglers()).find((a) => nameKey(a.name) === nameKey(clean));
+        if (!existing) throw e;
+        return existing;
       }
     },
 
-    reszvetelSzamok: () => reszvetel.olvas(),
+    participationCounts: () => participation.read(),
 
-    listNevezok,
+    listEntrants,
 
-    async addNevezo(versenyId, horgaszId, nev) {
-      const sor = await beszur('nevezo', {
-        verseny_id: versenyId,
-        horgasz_id: horgaszId,
-        nev: kotelezoNev(nev),
+    async addEntrant(competitionId, anglerId, name) {
+      const row = await insert('entrant', {
+        competition_id: competitionId,
+        angler_id: anglerId,
+        name: requiredName(name),
       });
-      await reszvetel.leptet(sor.horgasz_id, 1);
-      return nevezoObj(sor);
+      await participation.adjust(row.angler_id, 1);
+      return toEntrant(row);
     },
 
-    async removeNevezo(id) {
-      // a nevező fogásai kaszkádban törlődnek, a fajszámlálóhoz előbb feljegyezzük őket
-      const vele = fajok.betoltve()
-        ? await request(`fogas?select=faj&nevezo_id=${eq(id)}`)
+    async removeEntrant(id) {
+      // the entrant's catches are deleted by cascade, so note them first for the species counter
+      const theirCatches = species.isLoaded()
+        ? await request(`catch?select=species&entrant_id=${eq(id)}`)
         : [];
-      const torolt = await request(`nevezo?id=${eq(id)}`, { method: 'DELETE' });
-      for (const n of torolt ?? []) await reszvetel.leptet(n.horgasz_id, -1);
-      if (torolt?.length) for (const f of vele) await fajok.leptet(f.faj, -1);
+      const deleted = await request(`entrant?id=${eq(id)}`, { method: 'DELETE' });
+      for (const e of deleted ?? []) await participation.adjust(e.angler_id, -1);
+      if (deleted?.length) for (const c of theirCatches) await species.adjust(c.species, -1);
     },
 
-    async saveHelyek(versenyId, parok) {
-      await Promise.all(parok.map(async ({ id, hely }) => {
-        const sorok = await request(`nevezo?id=${eq(id)}&verseny_id=${eq(versenyId)}`, {
+    async savePegs(competitionId, pairs) {
+      await Promise.all(pairs.map(async ({ id, peg }) => {
+        const rows = await request(`entrant?id=${eq(id)}&competition_id=${eq(competitionId)}`, {
           method: 'PATCH',
-          body: { hely },
+          body: { peg },
         });
-        if (!sorok?.length) throw new Error('Egy nevező nem található, a sorsolás nem mentődött el teljesen.');
+        if (!rows?.length) throw new Error('Egy nevező nem található, a sorsolás nem mentődött el teljesen.');
       }));
-      await versenytModosit(versenyId, { sorsolas_kesz: true });
+      await updateCompetition(competitionId, { draw_done: true });
     },
 
-    listFogasok,
+    listCatches,
 
-    async addFogas(versenyId, nevezoId, sulyKg, faj) {
-      const sor = await beszur('fogas', {
-        verseny_id: versenyId,
-        nevezo_id: nevezoId,
-        suly_kg: ervenyesSuly(sulyKg),
-        faj: String(faj ?? '').trim() || null,
+    async addCatch(competitionId, entrantId, weightKg, speciesName) {
+      const row = await insert('catch', {
+        competition_id: competitionId,
+        entrant_id: entrantId,
+        weight_kg: validWeight(weightKg),
+        species: String(speciesName ?? '').trim() || null,
       });
-      await fajok.leptet(sor.faj, 1);
-      return fogasObj(sor);
+      await species.adjust(row.species, 1);
+      return toCatch(row);
     },
 
-    async removeFogas(id) {
-      const torolt = await request(`fogas?id=${eq(id)}`, { method: 'DELETE' });
-      for (const f of torolt ?? []) await fajok.leptet(f.faj, -1);
+    async removeCatch(id) {
+      const deleted = await request(`catch?id=${eq(id)}`, { method: 'DELETE' });
+      for (const c of deleted ?? []) await species.adjust(c.species, -1);
     },
 
-    fajSzamok: () => fajok.olvas(),
+    speciesCounts: () => species.read(),
 
-    async loadVerseny(versenyId) {
-      const [versenySorok, nevezok, fogasok] = await Promise.all([
-        request(`verseny?select=*&id=${eq(versenyId)}`),
-        listNevezok(versenyId),
-        listFogasok(versenyId),
+    async loadCompetition(competitionId) {
+      const [competitionRows, entrants, catches] = await Promise.all([
+        request(`competition?select=*&id=${eq(competitionId)}`),
+        listEntrants(competitionId),
+        listCatches(competitionId),
       ]);
-      if (!versenySorok.length) throw new Error('A verseny nem található.');
-      return { verseny: versenyObj(versenySorok[0]), nevezok, fogasok };
+      if (!competitionRows.length) throw new Error('A verseny nem található.');
+      return { competition: toCompetition(competitionRows[0]), entrants, catches };
     },
   };
 }
 
-/* ---------- demó háttér (localStorage) ---------- */
+/* ---------- demo backend (localStorage) ---------- */
 
-const DEMO_KULCS = 'horgaszverseny.demo.v1';
+const DEMO_KEY = 'horgaszverseny.demo.v1';
 
-const uresAdat = () => ({ horgasz: [], verseny: [], nevezo: [], fogas: [] });
+const emptyData = () => ({ angler: [], competition: [], entrant: [], catch: [] });
 
-function demoHatter() {
-  let memoria = uresAdat();
-  let csakMemoria = false; // ha a tároló nem használható (pl. privát mód)
+function demoBackend() {
+  let memory = emptyData();
+  let memoryOnly = false; // if storage is unusable (e.g. private mode)
 
-  // minden művelet frissen olvas, így a másik fülön mentett adat is látszik
-  function olvas() {
-    if (!csakMemoria) {
+  // every operation reads afresh, so data saved in another tab shows up too
+  function read() {
+    if (!memoryOnly) {
       try {
-        const nyers = localStorage.getItem(DEMO_KULCS);
-        memoria = uresAdat();
-        if (nyers) {
+        const raw = localStorage.getItem(DEMO_KEY);
+        memory = emptyData();
+        if (raw) {
           try {
-            Object.assign(memoria, JSON.parse(nyers));
-          } catch { /* sérült adat: üresen indulunk */ }
+            Object.assign(memory, JSON.parse(raw));
+          } catch { /* corrupt data: start empty */ }
         }
       } catch {
-        csakMemoria = true;
+        memoryOnly = true;
       }
     }
-    return memoria;
+    return memory;
   }
 
-  function ment(adat) {
-    memoria = adat;
-    if (csakMemoria) return;
+  function save(data) {
+    memory = data;
+    if (memoryOnly) return;
     try {
-      localStorage.setItem(DEMO_KULCS, JSON.stringify(adat));
+      localStorage.setItem(DEMO_KEY, JSON.stringify(data));
     } catch {
-      csakMemoria = true;
+      memoryOnly = true;
     }
   }
 
-  const keres = (lista, id, uzenet) => {
-    const sor = lista.find((x) => x.id === id);
-    if (!sor) throw new Error(uzenet);
-    return sor;
+  const findById = (list, id, message) => {
+    const row = list.find((x) => x.id === id);
+    if (!row) throw new Error(message);
+    return row;
   };
 
-  const versenytModosit = (id, mezok) => {
-    const adat = olvas();
-    Object.assign(keres(adat.verseny, id, 'A verseny nem található.'), mezok);
-    ment(adat);
+  const updateCompetition = (id, fields) => {
+    const data = read();
+    Object.assign(findById(data.competition, id, 'A verseny nem található.'), fields);
+    save(data);
   };
 
-  const reszvetel = szamlalo(async () => olvas().nevezo.map((n) => n.horgasz_id));
-  const fajok = szamlalo(async () => olvas().fogas.map((f) => f.faj));
+  const participation = counter(async () => read().entrant.map((e) => e.angler_id));
+  const species = counter(async () => read().catch.map((c) => c.species));
 
-  const nevezokLista = (adat, versenyId) =>
-    adat.nevezo.filter((n) => n.verseny_id === versenyId).map(nevezoObj).sort(nevezoSorrend);
+  const entrantsOf = (data, competitionId) =>
+    data.entrant.filter((e) => e.competition_id === competitionId).map(toEntrant).sort(entrantOrder);
 
-  // fordított beszúrási sorrendből indul, így azonos időbélyegnél is a legújabb van elöl
-  const fogasokLista = (adat, versenyId) =>
-    adat.fogas
-      .filter((f) => f.verseny_id === versenyId)
+  // starts from reverse insertion order, so the newest comes first even with equal timestamps
+  const catchesOf = (data, competitionId) =>
+    data.catch
+      .filter((c) => c.competition_id === competitionId)
       .reverse()
-      .sort((a, b) => b.rogzitve.localeCompare(a.rogzitve))
-      .map(fogasObj);
+      .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+      .map(toCatch);
 
   return {
-    async listVersenyek() {
-      return olvas().verseny
+    async listCompetitions() {
+      return read().competition
         .slice()
         .reverse()
-        .sort((a, b) => b.datum.localeCompare(a.datum))
-        .map(versenyObj);
+        .sort((a, b) => b.held_on.localeCompare(a.held_on))
+        .map(toCompetition);
     },
 
-    async getAktivVerseny() {
-      const v = olvas().verseny.find((x) => x.aktiv);
-      return v ? versenyObj(v) : null;
+    async getActiveCompetition() {
+      const c = read().competition.find((x) => x.active);
+      return c ? toCompetition(c) : null;
     },
 
-    async createVerseny({ nev, datum }) {
-      const adat = olvas();
-      const ma = new Date();
-      const maiDatum = [ma.getFullYear(), ma.getMonth() + 1, ma.getDate()]
+    async createCompetition({ name, heldOn }) {
+      const data = read();
+      const now = new Date();
+      const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
         .map((x) => String(x).padStart(2, '0'))
         .join('-');
-      const sor = {
-        id: ujId(),
-        nev: kotelezoNev(nev),
-        datum: datum || maiDatum,
-        helyek_szama: 0,
-        sorsolas_kesz: false,
-        lezarva: false,
-        aktiv: false,
-        letrehozva: ma.toISOString(),
+      const row = {
+        id: newId(),
+        name: requiredName(name),
+        held_on: heldOn || today,
+        peg_count: 0,
+        draw_done: false,
+        closed: false,
+        active: false,
+        created_at: now.toISOString(),
       };
-      adat.verseny.push(sor);
-      ment(adat);
-      return versenyObj(sor);
+      data.competition.push(row);
+      save(data);
+      return toCompetition(row);
     },
 
-    async setAktiv(id) {
-      const adat = olvas();
-      keres(adat.verseny, id, 'A verseny nem található.');
-      for (const v of adat.verseny) v.aktiv = v.id === id;
-      ment(adat);
+    async setActive(id) {
+      const data = read();
+      findById(data.competition, id, 'A verseny nem található.');
+      for (const c of data.competition) c.active = c.id === id;
+      save(data);
     },
 
-    async setHelyekSzama(id, n) {
-      versenytModosit(id, { helyek_szama: n });
+    async setPegCount(id, n) {
+      updateCompetition(id, { peg_count: n });
     },
 
-    async closeVerseny(id) {
-      versenytModosit(id, { lezarva: true });
+    async closeCompetition(id) {
+      updateCompetition(id, { closed: true });
     },
 
-    async listHorgaszok() {
-      return olvas().horgasz.map(horgaszObj).sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
+    async listAnglers() {
+      return read().angler.map(toAngler).sort((a, b) => a.name.localeCompare(b.name, 'hu'));
     },
 
-    async createHorgasz(nev) {
-      const tiszta = kotelezoNev(nev);
-      const adat = olvas();
-      let sor = adat.horgasz.find((h) => kulcsNev(h.nev) === kulcsNev(tiszta));
-      if (!sor) {
-        sor = { id: ujId(), nev: tiszta, letrehozva: new Date().toISOString() };
-        adat.horgasz.push(sor);
-        ment(adat);
+    async createAngler(name) {
+      const clean = requiredName(name);
+      const data = read();
+      let row = data.angler.find((a) => nameKey(a.name) === nameKey(clean));
+      if (!row) {
+        row = { id: newId(), name: clean, created_at: new Date().toISOString() };
+        data.angler.push(row);
+        save(data);
       }
-      return horgaszObj(sor);
+      return toAngler(row);
     },
 
-    reszvetelSzamok: () => reszvetel.olvas(),
+    participationCounts: () => participation.read(),
 
-    async listNevezok(versenyId) {
-      return nevezokLista(olvas(), versenyId);
+    async listEntrants(competitionId) {
+      return entrantsOf(read(), competitionId);
     },
 
-    async addNevezo(versenyId, horgaszId, nev) {
-      const adat = olvas();
-      keres(adat.verseny, versenyId, 'A verseny nem található.');
-      keres(adat.horgasz, horgaszId, 'A horgász nem található.');
-      if (adat.nevezo.some((n) => n.verseny_id === versenyId && n.horgasz_id === horgaszId)) {
+    async addEntrant(competitionId, anglerId, name) {
+      const data = read();
+      findById(data.competition, competitionId, 'A verseny nem található.');
+      findById(data.angler, anglerId, 'A horgász nem található.');
+      if (data.entrant.some((e) => e.competition_id === competitionId && e.angler_id === anglerId)) {
         throw new Error('Ez a horgász már nevezett erre a versenyre.');
       }
-      const sor = {
-        id: ujId(),
-        verseny_id: versenyId,
-        horgasz_id: horgaszId,
-        nev: kotelezoNev(nev),
-        hely: null,
-        letrehozva: new Date().toISOString(),
+      const row = {
+        id: newId(),
+        competition_id: competitionId,
+        angler_id: anglerId,
+        name: requiredName(name),
+        peg: null,
+        created_at: new Date().toISOString(),
       };
-      adat.nevezo.push(sor);
-      ment(adat);
-      await reszvetel.leptet(horgaszId, 1);
-      return nevezoObj(sor);
+      data.entrant.push(row);
+      save(data);
+      await participation.adjust(anglerId, 1);
+      return toEntrant(row);
     },
 
-    async removeNevezo(id) {
-      const adat = olvas();
-      const sor = adat.nevezo.find((n) => n.id === id);
-      if (!sor) return;
-      const vele = adat.fogas.filter((f) => f.nevezo_id === id);
-      adat.nevezo = adat.nevezo.filter((n) => n.id !== id);
-      adat.fogas = adat.fogas.filter((f) => f.nevezo_id !== id);
-      ment(adat);
-      await reszvetel.leptet(sor.horgasz_id, -1);
-      for (const f of vele) await fajok.leptet(f.faj, -1);
+    async removeEntrant(id) {
+      const data = read();
+      const row = data.entrant.find((e) => e.id === id);
+      if (!row) return;
+      const theirCatches = data.catch.filter((c) => c.entrant_id === id);
+      data.entrant = data.entrant.filter((e) => e.id !== id);
+      data.catch = data.catch.filter((c) => c.entrant_id !== id);
+      save(data);
+      await participation.adjust(row.angler_id, -1);
+      for (const c of theirCatches) await species.adjust(c.species, -1);
     },
 
-    async saveHelyek(versenyId, parok) {
-      const adat = olvas();
-      const verseny = keres(adat.verseny, versenyId, 'A verseny nem található.');
-      for (const { id, hely } of parok) {
-        const sor = adat.nevezo.find((n) => n.id === id && n.verseny_id === versenyId);
-        if (!sor) throw new Error('Egy nevező nem található, a sorsolás nem mentődött el.');
-        sor.hely = hely;
+    async savePegs(competitionId, pairs) {
+      const data = read();
+      const competition = findById(data.competition, competitionId, 'A verseny nem található.');
+      for (const { id, peg } of pairs) {
+        const row = data.entrant.find((e) => e.id === id && e.competition_id === competitionId);
+        if (!row) throw new Error('Egy nevező nem található, a sorsolás nem mentődött el.');
+        row.peg = peg;
       }
-      verseny.sorsolas_kesz = true;
-      ment(adat);
+      competition.draw_done = true;
+      save(data);
     },
 
-    async listFogasok(versenyId) {
-      return fogasokLista(olvas(), versenyId);
+    async listCatches(competitionId) {
+      return catchesOf(read(), competitionId);
     },
 
-    async addFogas(versenyId, nevezoId, sulyKg, faj) {
-      const suly = ervenyesSuly(sulyKg);
-      const adat = olvas();
-      if (!adat.nevezo.some((n) => n.id === nevezoId && n.verseny_id === versenyId)) {
+    async addCatch(competitionId, entrantId, weightKg, speciesName) {
+      const weight = validWeight(weightKg);
+      const data = read();
+      if (!data.entrant.some((e) => e.id === entrantId && e.competition_id === competitionId)) {
         throw new Error('A nevező nem található.');
       }
-      const sor = {
-        id: ujId(),
-        verseny_id: versenyId,
-        nevezo_id: nevezoId,
-        suly_kg: suly,
-        faj: String(faj ?? '').trim() || null,
-        rogzitve: new Date().toISOString(),
+      const row = {
+        id: newId(),
+        competition_id: competitionId,
+        entrant_id: entrantId,
+        weight_kg: weight,
+        species: String(speciesName ?? '').trim() || null,
+        recorded_at: new Date().toISOString(),
       };
-      adat.fogas.push(sor);
-      ment(adat);
-      await fajok.leptet(sor.faj, 1);
-      return fogasObj(sor);
+      data.catch.push(row);
+      save(data);
+      await species.adjust(row.species, 1);
+      return toCatch(row);
     },
 
-    async removeFogas(id) {
-      const adat = olvas();
-      const sor = adat.fogas.find((f) => f.id === id);
-      if (!sor) return;
-      adat.fogas = adat.fogas.filter((f) => f.id !== id);
-      ment(adat);
-      await fajok.leptet(sor.faj, -1);
+    async removeCatch(id) {
+      const data = read();
+      const row = data.catch.find((c) => c.id === id);
+      if (!row) return;
+      data.catch = data.catch.filter((c) => c.id !== id);
+      save(data);
+      await species.adjust(row.species, -1);
     },
 
-    fajSzamok: () => fajok.olvas(),
+    speciesCounts: () => species.read(),
 
-    async loadVerseny(versenyId) {
-      const adat = olvas();
-      const verseny = keres(adat.verseny, versenyId, 'A verseny nem található.');
+    async loadCompetition(competitionId) {
+      const data = read();
+      const competition = findById(data.competition, competitionId, 'A verseny nem található.');
       return {
-        verseny: versenyObj(verseny),
-        nevezok: nevezokLista(adat, versenyId),
-        fogasok: fogasokLista(adat, versenyId),
+        competition: toCompetition(competition),
+        entrants: entrantsOf(data, competitionId),
+        catches: catchesOf(data, competitionId),
       };
     },
   };
 }
 
-export const db = DEMO ? demoHatter() : supabaseHatter();
+export const db = DEMO ? demoBackend() : supabaseBackend();
