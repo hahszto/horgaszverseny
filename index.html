@@ -304,16 +304,36 @@
   </div>
 </main>
 
-<!-- ================= CATCH SHEET (pre-rendered, only toggled) ================= -->
+<!-- ================= ANGLER SHEET: one angler's catches ================= -->
 <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
-<section class="sheet" id="catch-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+<section class="sheet" id="angler-sheet" role="dialog" aria-modal="true" aria-labelledby="angler-sheet-title" hidden>
   <div class="sheet__grip" aria-hidden="true"></div>
   <header class="sheet__head">
     <div>
-      <h2 class="sheet__title" id="sheet-title">Fogás rögzítése</h2>
+      <h2 class="sheet__title" id="angler-sheet-title">Horgász</h2>
       <p class="sheet__who" id="sheet-who">&nbsp;</p>
     </div>
     <button class="icon-btn" type="button" id="sheet-close" aria-label="Bezárás">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </header>
+
+  <button class="btn btn--primary btn--lg" type="button" id="catch-new">Új fogás</button>
+
+  <ul class="catch-list" id="catch-list"></ul>
+  <p class="empty" id="catch-empty">Még nincs fogása.</p>
+</section>
+
+<!-- ================= CATCH SHEET: the form, for a new one and for editing ================= -->
+<div class="sheet-backdrop sheet-backdrop--top" id="catch-backdrop" hidden></div>
+<section class="sheet sheet--top" id="catch-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet__grip" aria-hidden="true"></div>
+  <header class="sheet__head">
+    <div>
+      <h2 class="sheet__title" id="sheet-title">Új fogás</h2>
+      <p class="sheet__who" id="catch-who">&nbsp;</p>
+    </div>
+    <button class="icon-btn" type="button" id="catch-sheet-close" aria-label="Bezárás">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </header>
@@ -329,12 +349,7 @@
 
     <button class="btn btn--primary btn--lg" type="submit" id="catch-save">Mentés</button>
     <button class="btn btn--danger btn--lg" type="button" id="catch-delete" hidden>Fogás törlése</button>
-    <button class="btn btn--ghost btn--sm" type="button" id="catch-cancel-edit" hidden>Mégsem</button>
   </form>
-
-  <h3 class="sheet__subtitle" id="catch-list-title">Eddigi fogásai</h3>
-  <ul class="catch-list" id="catch-list"></ul>
-  <p class="empty" id="catch-empty">Még nincs fogása.</p>
 </section>
 
 <!-- ================= COMPETITION SHEET (new and edit) ================= -->
@@ -474,7 +489,11 @@
       <span class="peg-badge"></span>
       <span class="angler-card__id">
         <span class="angler-card__name"></span>
-        <span class="angler-card__meta"></span>
+        <span class="angler-card__meta">
+          <span class="angler-card__stat angler-card__count" title="Fogott halak száma"><svg class="stat-ico stat-ico--fish" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="14.6" cy="12" rx="7.4" ry="4.6"/><path d="M7.6 12 1.8 8.1v7.8z"/></svg><b></b></span>
+          <span class="angler-card__stat angler-card__max" title="Legnagyobb hal"><svg class="stat-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5.5M5.5 12l6.5-6.5 6.5 6.5"/></svg><b></b></span>
+          <span class="angler-card__none">még nincs fogás</span>
+        </span>
       </span>
       <span class="angler-card__weight"></span>
       <span class="bar"><span class="bar__fill"></span></span>

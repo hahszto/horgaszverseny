@@ -186,7 +186,10 @@ function toast(text, undo) {
   } else {
     button.hidden = true;
   }
-  $('toast-area').appendChild(el);
+  const area = $('toast-area');
+  area.appendChild(el);
+  // never let the stack bury the page: only the two most recent stay
+  while (area.children.length > 2) area.firstElementChild.remove();
   setTimeout(() => el.remove(), 5000);
 }
 
@@ -642,58 +645,72 @@ function renderAnglers() {
     if (leader > 0 && s.total === leader) card.classList.add('is-leader');
     li.querySelector('.peg-badge').textContent = s.entrant.peg ?? '–';
     li.querySelector('.angler-card__name').textContent = s.entrant.name;
-    li.querySelector('.angler-card__meta').textContent = s.count
-      ? `${s.count} hal · legnagyobb ${fmtG(s.biggest)} g`
-      : 'még nincs fogás';
+    li.querySelector('.angler-card__count b').textContent = String(s.count);
+    li.querySelector('.angler-card__max b').textContent = s.biggest ? `${fmtG(s.biggest)} g` : '';
+    li.querySelector('.angler-card__count').hidden = !s.count;
+    li.querySelector('.angler-card__max').hidden = !s.biggest;
+    li.querySelector('.angler-card__none').hidden = s.count > 0;
     li.querySelector('.angler-card__weight').textContent = `${fmtG(s.total)} g`;
     li.querySelector('.bar__fill').style.width = leader > 0 ? `${Math.round((s.total / leader) * 100)}%` : '0%';
     ul.appendChild(li);
   }
 }
 
-/* The sheet is rendered in advance and only shown here – this way focus (and the keyboard)
-   reaches the weight field still inside the click event, with no await in between. */
-function setCatchSheetMode(editing) {
-  state.editingCatchId = editing?.id ?? null;
-  $('sheet-title').textContent = editing ? 'Fogás módosítása' : 'Fogás rögzítése';
-  $('catch-save').textContent = 'Mentés';
-  $('catch-delete').hidden = !editing;
-  $('catch-cancel-edit').hidden = !editing;
-  $('catch-weight').value = editing ? String(editing.weight_g) : '';
-  state.selectedSpecies = editing?.species || '';
-  $('species-search').value = '';
-  renderSpeciesChips();
-  renderCatchList();
-}
+/* Two popups. The angler's sheet lists what they have caught, heaviest first,
+   with "Új fogás" above it. That button and the pencil on a row both open the
+   same form on top of the list: empty for a new catch, filled in for an old
+   one. The form is rendered in advance and only shown, so focus (and with it
+   the keypad) reaches the weight field still inside the tap event. */
 
-// going back from editing to plain entry, without closing the sheet
-function stopEditingCatch() {
-  setCatchSheetMode(null);
-  const input = $('catch-weight');
-  input.focus();
-  input.select?.();
-}
-
-function startEditingCatch(id) {
-  const c = state.catches.find((x) => x.id === id);
-  if (!c || c._pending) return;
-  setCatchSheetMode(c);
-  const input = $('catch-weight');
-  input.focus();
-  input.select?.();
+function anglerTotals(entrantId) {
+  const own = state.catches.filter((c) => c.entrant_id === entrantId);
+  return { count: own.length, total: own.reduce((a, c) => a + (Number(c.weight_g) || 0), 0) };
 }
 
 function openSheet(entrantId) {
   const n = state.entrants.find((x) => x.id === entrantId);
   if (!n) return;
   state.sheetEntrantId = entrantId;
-  state.selectedSpecies = '';
-  $('sheet-who').textContent = `${n.peg != null ? n.peg + '. hely · ' : ''}${n.name}`;
-  $('catch-weight').value = '';
+  renderAnglerSheet();
+  $('sheet-backdrop').hidden = false;
+  $('angler-sheet').hidden = false;
+  document.body.classList.add('sheet-open');
+}
+
+function renderAnglerSheet() {
+  const n = state.entrants.find((x) => x.id === state.sheetEntrantId);
+  if (!n) return;
+  const { count, total } = anglerTotals(n.id);
+  $('angler-sheet-title').textContent = n.name;
+  $('sheet-who').textContent = [
+    n.peg != null ? `${n.peg}. hely` : null,
+    `${count} hal`,
+    `${fmtG(total)} g`,
+  ].filter(Boolean).join(' · ');
+  renderCatchList();
+}
+
+function closeSheet() {
+  closeCatchForm();
+  $('angler-sheet').hidden = true;
+  $('sheet-backdrop').hidden = true;
+  document.body.classList.remove('sheet-open');
+  state.sheetEntrantId = null;
+}
+
+/* the form on top: editing is the same form with the values already in it */
+function openCatchForm(editing) {
+  const n = state.entrants.find((x) => x.id === state.sheetEntrantId);
+  if (!n) return;
+  state.editingCatchId = editing?.id ?? null;
+  $('sheet-title').textContent = editing ? 'Fogás módosítása' : 'Új fogás';
+  $('catch-who').textContent = n.name;
+  $('catch-delete').hidden = !editing;
+  $('catch-weight').value = editing ? String(editing.weight_g) : '';
+  state.selectedSpecies = editing?.species || '';
   $('species-search').value = '';
   renderSpeciesChips();
-  renderCatchList();
-  $('sheet-backdrop').hidden = false;
+  $('catch-backdrop').hidden = false;
   $('catch-sheet').hidden = false;
   document.body.classList.add('sheet-open');
   const input = $('catch-weight');
@@ -701,15 +718,17 @@ function openSheet(entrantId) {
   input.select?.();
 }
 
-function closeSheet() {
+function closeCatchForm() {
   $('catch-sheet').hidden = true;
-  $('sheet-backdrop').hidden = true;
-  document.body.classList.remove('sheet-open');
-  state.sheetEntrantId = null;
+  $('catch-backdrop').hidden = true;
   state.editingCatchId = null;
   $('catch-delete').hidden = true;
-  $('catch-cancel-edit').hidden = true;
-  $('sheet-title').textContent = 'Fogás rögzítése';
+}
+
+function startEditingCatch(id) {
+  const c = state.catches.find((x) => x.id === id);
+  if (!c || c._pending) return;
+  openCatchForm(c);
 }
 
 /* ---------- the other two sheets: competition and entrant ---------- */
@@ -723,7 +742,7 @@ function openSideSheet(id, backdropId) {
 function closeSideSheet(id, backdropId) {
   $(id).hidden = true;
   $(backdropId).hidden = true;
-  if ($('catch-sheet').hidden) document.body.classList.remove('sheet-open');
+  if ($('catch-sheet').hidden && $('angler-sheet').hidden) document.body.classList.remove('sheet-open');
 }
 
 function openCompetitionSheet(mode) {
@@ -790,11 +809,11 @@ function renderSpeciesChips() {
 function renderCatchList() {
   const ul = $('catch-list');
   clearEl(ul);
+  // heaviest first, so the biggest fish of the day is at the top
   const own = state.catches
     .filter((c) => c.entrant_id === state.sheetEntrantId)
-    .sort((a, b) => new Date(b.recorded_at) - new Date(a.recorded_at));
+    .sort((a, b) => b.weight_g - a.weight_g || new Date(b.recorded_at) - new Date(a.recorded_at));
   $('catch-empty').hidden = own.length > 0;
-  $('catch-list-title').hidden = own.length === 0;
   ul.hidden = own.length === 0;
   for (const c of own) {
     const li = fromTemplate('tpl-catch-row');
@@ -829,7 +848,8 @@ async function saveCatch() {
     recorded_at: new Date().toISOString(), _pending: true,
   };
   state.catches.push(pending);
-  closeSheet();
+  closeCatchForm();
+  renderAnglerSheet();
   renderAnglers();
   renderResults();
 
@@ -838,12 +858,14 @@ async function saveCatch() {
     const i = state.catches.findIndex((c) => c.id === tempId);
     if (i >= 0) state.catches[i] = row;
 
+    if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
     toast(`Rögzítve: ${n.name} – ${fmtG(weight)} g${species ? ' ' + species : ''}`, () => removeCatch(row.id, true));
     clearError();
   } catch (e) {
     state.catches = state.catches.filter((c) => c.id !== tempId);
+    if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
     showError(e, () => {
@@ -860,13 +882,15 @@ async function updateCatch(id, weight, species) {
   if (i < 0) return;
   const before = state.catches[i];
   state.catches[i] = { ...before, weight_g: weight, species };
-  closeSheet();
+  closeCatchForm();
+  renderAnglerSheet();
   renderAnglers();
   renderResults();
   try {
     const row = await db.updateCatch(id, weight, species);
     const j = state.catches.findIndex((c) => c.id === id);
     if (j >= 0) state.catches[j] = row;
+    if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
     clearError();
@@ -874,6 +898,7 @@ async function updateCatch(id, weight, species) {
   } catch (e) {
     const j = state.catches.findIndex((c) => c.id === id);
     if (j >= 0) state.catches[j] = before;
+    if (state.sheetEntrantId) renderAnglerSheet();
     renderAnglers();
     renderResults();
     showError(e, null);
@@ -938,7 +963,7 @@ async function removeCatch(id, silent) {
   state.catches.splice(i, 1);
   renderAnglers();
   renderResults();
-  if (state.sheetEntrantId) renderCatchList();
+  if (state.sheetEntrantId) renderAnglerSheet();
   try {
     await db.removeCatch(id);
 
@@ -948,7 +973,7 @@ async function removeCatch(id, silent) {
     state.catches.splice(i, 0, row);
     renderAnglers();
     renderResults();
-    if (state.sheetEntrantId) renderCatchList();
+    if (state.sheetEntrantId) renderAnglerSheet();
     showError(e, () => removeCatch(id, silent));
   }
 }
@@ -1193,15 +1218,19 @@ function wireEvents() {
     const button = e.target.closest('[data-act="edit"]');
     if (button) startEditingCatch(button.closest('.catch-row').dataset.id);
   });
-  $('catch-cancel-edit').addEventListener('click', stopEditingCatch);
+  $('catch-new').addEventListener('click', () => openCatchForm(null));
+  $('catch-sheet-close').addEventListener('click', closeCatchForm);
+  $('catch-backdrop').addEventListener('click', closeCatchForm);
   $('catch-delete').addEventListener('click', () => {
     const id = state.editingCatchId;
-    closeSheet();
+    closeCatchForm();
+    renderAnglerSheet();
     if (id) removeCatch(id);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$('catch-sheet').hidden) closeSheet();
+    if (!$('catch-sheet').hidden) closeCatchForm();
+    else if (!$('angler-sheet').hidden) closeSheet();
     else if (!$('entrant-sheet').hidden) closeSideSheet('entrant-sheet', 'entrant-backdrop');
     else if (!$('competition-sheet').hidden) closeSideSheet('competition-sheet', 'competition-backdrop');
   });

@@ -755,7 +755,19 @@ svg { flex: none; }
 
 .angler-card__id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .angler-card__name { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-.angler-card__meta { color: var(--muted); font-size: var(--fs-meta); }
+/* the same two figures as a standings row, behind the same icons */
+.angler-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.angler-card__stat { display: flex; align-items: center; gap: 4px; }
+.angler-card__stat[hidden] { display: none; }
+.angler-card__meta .stat-ico { width: 13px; height: 13px; }
 
 .angler-card__weight {
   font-size: var(--fs-title);
@@ -1046,6 +1058,10 @@ svg { flex: none; }
 
 /* ============ 13. Catch recording sheet ============ */
 
+/* the catch form stacks on top of the angler's sheet */
+.sheet--top { z-index: 43; }
+.sheet-backdrop--top { z-index: 42; }
+
 .sheet-backdrop {
   position: fixed;
   inset: 0;
@@ -1182,13 +1198,6 @@ svg { flex: none; }
 
 .chip-select:active { transform: scale(0.95); }
 
-.sheet__subtitle {
-  margin: 6px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-body);
-  font-weight: 600;
-}
 
 .catch-list { box-shadow: none; }
 
@@ -1298,19 +1307,20 @@ body:has(#view-admin:not([hidden]) #admin-ui:not([hidden]) .composer:not([hidden
 /* if the error banner is also showing, the toast slides above it */
 body:has(#error-banner:not([hidden])) .toast-area { transform: translateY(-88px); }
 
-/* when the sheet is open, move to the top so the Save button is not covered */
-body:has(#catch-sheet:not([hidden])) .toast-area {
+/* while a sheet is open, move to the top so neither the Save button nor the
+   angler's catch list is covered */
+body:has(:is(#catch-sheet, #angler-sheet):not([hidden])) .toast-area {
   top: calc(var(--safe-t) + 12px);
   bottom: auto;
   transform: none;
 }
 
-body:has(#catch-sheet:not([hidden])) .banner {
+body:has(:is(#catch-sheet, #angler-sheet):not([hidden])) .banner {
   top: calc(var(--safe-t) + 12px);
   bottom: auto;
 }
 
-body:has(#catch-sheet:not([hidden])):has(#error-banner:not([hidden])) .toast-area {
+body:has(:is(#catch-sheet, #angler-sheet):not([hidden])):has(#error-banner:not([hidden])) .toast-area {
   top: calc(var(--safe-t) + 100px);
 }
 
